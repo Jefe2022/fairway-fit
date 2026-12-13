@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairway Fit</title>
+<meta name="claude:search" content="Voice-coached gym workouts for golfers. Start a session, put headphones in, and the app talks you through warm-up, strength, rotation, cardio and stretching with rest timers. Keeps your weights lifted and body weight on your phone.">
+<meta name="theme-color" content="#0f1f17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#0f1f17;--card:#183024;--ink:#f2f6f0;--dim:#a9bfae;--acc:#c6f24e;--accInk:#11200f;--warn:#ffcc66;--line:#2b4a37}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:28px;margin:6px 0}h2{font-size:30px;margin:6px 0;line-height:1.15}h3{margin:0 0 6px;font-size:18px}
+p{margin:6px 0}.dim{color:var(--dim)}.small{font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:13px;min-height:50px;cursor:pointer}
+button.big{width:100%;background:var(--acc);color:var(--accInk);border:0;font-size:24px;min-height:92px}
+button.day{width:100%;text-align:left;margin:6px 0}button.day.next{border:2px solid var(--acc)}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+input[type=number]{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;width:120px}
+label{display:flex;gap:10px;align-items:center;margin:8px 0}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
+.timer{font-size:88px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;color:var(--acc);margin:4px 0}
+.reps{font-size:44px;font-weight:800;color:var(--acc)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.tag{display:inline-block;background:var(--line);border-radius:20px;padding:2px 12px;font-size:14px}
+.warn{border-color:var(--warn)}
+ul{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+/* ---------- storage ---------- */
+let mem={};
+const load=(k,d)=>{try{const v=localStorage.getItem('ff_'+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}};
+const save=(k,v)=>{mem[k]=v;try{localStorage.setItem('ff_'+k,JSON.stringify(v))}catch(e){}};
+let history=load('history',[]), weights=load('weights',{}), body=load('body',[]);
+let cfg=Object.assign({voice:true,beeps:true,buttons:true,voiceName:'',rate:1,cleared:false},load('cfg',{}));
+
+/* ---------- exercises: [name, coaching cue, easier/swap name, swap cue] ---------- */
+const X={
+bike:['Exercise bike','Easy pace. You should be able to talk in full sentences.','Cross trainer','Easy pace, stand tall, light grip.'],
+circles:['Arm circles and shoulder rolls','Ten small circles getting bigger, then reverse.','',''],
+catcow:['Cat cow','On hands and knees. Slowly round your back, then let it dip.','Seated cat cow','Sit on a bench, hands on knees, round then arch your back.'],
+hinge:['Golf posture hip hinges','Hands on hips, soft knees, push your bottom back. Keep your back flat.','',''],
+openbook:['Open book rotations','Lie on your side, knees bent. Open your top arm to the ceiling and follow it with your eyes. Swap sides halfway.','Standing club rotations','Hold a bar or club across your chest and turn gently each way.'],
+swingw:['Club warm up swings','In golf posture, arms across chest, turn back and through. Start small.','',''],
+legpress:['Leg press','Feet shoulder width. Lower under control. Push through your whole foot and do not lock your knees.','Sit to stand from a bench','Sit back gently, then stand up. Hold a dumbbell at your chest if easy.'],
+rdl:['Dumbbell Romanian deadlift','Soft knees, push hips back, weights close to your legs. Back stays flat. Squeeze your bottom to stand.','Cable pull through','Face away from a low cable, push hips back, then squeeze to stand.'],
+bridge:['Glute bridge','On your back, knees bent. Lift hips, squeeze for two seconds, lower slowly.','Glute bridge, smaller range','Lift only as high as is comfortable.'],
+legcurl:['Seated leg curl','Curl smoothly, pause, and return slowly.','Standing band leg curl','Hold something steady and curl one leg at a time.'],
+calf:['Standing calf raise','Up on your toes, pause, lower slowly. Hold on for balance.','Seated calf raise','Weights on your knees, lift your heels.'],
+pallof:['Pallof press, each side','Side on to the cable. Press hands straight out and do not let your body turn.','Band Pallof press','Same move with a resistance band.'],
+deadbug:['Dead bug','On your back. Lower opposite arm and leg slowly. Lower back stays against the floor.','Dead bug, legs only','Keep arms still and tap one heel at a time.'],
+birddog:['Bird dog','On hands and knees. Reach opposite arm and leg long. Keep hips level.','Standing bird dog on a bench','Hands on a bench, lift one leg at a time.'],
+chest:['Seated chest press','Shoulders back against the pad. Press smoothly and breathe out as you push.','Incline press up on a bar','Hands on a fixed bar at waist height or higher.'],
+row:['Seated cable row','Sit tall. Pull elbows to your ribs and squeeze your shoulder blades.','Chest supported machine row','Keep your chest on the pad and pull.'],
+pulldown:['Lat pulldown','Pull the bar to the top of your chest. No leaning right back.','Band pulldown','Kneel or sit, pull a high band down to your sides.'],
+shoulder:['Seated dumbbell shoulder press','Light weights. Press up without arching your back.','Landmine or light machine press','Use whichever feels kind to your shoulders.'],
+facepull:['Cable face pull','Pull the rope toward your forehead, elbows high, thumbs back. Protects your golf shoulders.','Band pull apart','Arms straight, pull the band apart to your chest.'],
+curl:['Dumbbell curl','Elbows by your sides. No swinging.','Cable curl','Smooth and controlled.'],
+wrist:['Wrist curls and reverse wrist curls','Forearms on your thighs. Very light weight, slow reps. Good for club control.','Towel twists','Wring a rolled towel each way.'],
+chop:['Cable wood chop, each side','Turn through your hips and upper back, arms long. Back foot pivots like your follow through.','Band wood chop','Same move with a band anchored high.'],
+lift:['Cable low to high lift, each side','Start low by one hip, finish high on the other side. Turn your hips through.','Dumbbell diagonal lift','One light dumbbell, hip to opposite shoulder.'],
+toss:['Medicine ball side toss, each side','Side on to a solid wall. Load your back hip then throw with your hips. Use a light ball.','Fast band rotations','Light band, quick turn through, controlled back.'],
+goblet:['Goblet squat','Hold one dumbbell at your chest. Sit between your heels, only as deep as is comfortable.','Box squat','Squat down to touch a bench, then stand.'],
+step:['Low step ups, each leg','Low step. Whole foot on it, drive up, step down slowly.','Supported split squat','Hold a rail and sink only part way.'],
+carry:['Suitcase carry','Heavy-ish dumbbell in one hand, walk tall without leaning. Swap hands halfway.','Farmer hold','Stand tall holding two dumbbells.'],
+incline:['Incline treadmill walk','Brisk walk, small incline. Do not hang on the rails.','Exercise bike','Moderate pace, slightly out of breath.'],
+rower:['Rowing machine','Push with your legs, then lean, then pull. Steady rhythm.','Cross trainer','Steady moderate pace.'],
+intervals:['Bike intervals','Forty five seconds brisk, seventy five seconds easy. Repeat until time is up.','Cross trainer intervals','Same pattern, brisk then easy.'],
+hipflex:['Hip flexor stretch, each side','Half kneeling, tuck your bottom under and ease forward. Change sides halfway.','Standing hip flexor stretch','Split stance, tuck your bottom under.'],
+ham:['Hamstring stretch, each side','Heel on a low step, hinge forward with a flat back. Change sides halfway.','Seated hamstring stretch','Sit on a bench edge, one leg straight.'],
+fig4:['Figure four hip stretch, each side','Sit, ankle on opposite knee, lean forward gently. Change sides halfway.','Lying figure four','On your back, pull the knee toward you.'],
+thread:['Thread the needle, each side','On hands and knees, slide one arm under the other and rest. Change sides halfway.','Seated upper back rotation','Sit, arms crossed, turn and hold.'],
+doorway:['Chest and shoulder stretch','Forearm on a door frame or upright, turn gently away. Change sides halfway.','',''],
+breathe:['Slow breathing','In for four, out for six. Well done, let your heart rate settle.','','']
+};
+/* t = seconds (timed), s = sets (strength), r = reps, rest = seconds */
+const T=(id,t)=>({id,t}), S=(id,r,rest=75,w=true,s)=>({id,r,rest,w,s});
+const WARM=[T('bike',300),T('circles',45),T('catcow',60),T('hinge',45),T('openbook',90),T('swingw',60)];
+const COOL=[T('hipflex',80),T('ham',80),T('fig4',80),T('thread',80),T('doorway',60),T('breathe',60)];
+const DAYS={
+A:{name:'Day A: Legs and core',golf:'A stable base and hip power',main:[S('legpress','12'),S('rdl','10'),S('bridge','15',60,false),S('legcurl','12',60),S('pallof','10 each side',45),S('deadbug','8 each side',45,false),S('calf','15',45)],cardio:'incline'},
+B:{name:'Day B: Upper body and turn',golf:'Posture, shoulders and rotation',main:[S('chest','12'),S('row','12'),S('pulldown','12'),S('facepull','15',60),S('shoulder','10'),S('chop','10 each side',60),S('curl','12',45),S('wrist','15',45)],cardio:'rower'},
+C:{name:'Day C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'}
+};
+const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Finish every set feeling you could do four more.'}
+ :n<24?{name:'Build',sets:3,cardio:900,tip:'When all reps feel good, go up by the smallest weight step.'}
+ :{name:'Strong',sets:3,cardio:1200,tip:'Finish each set with about two reps left in the tank.'};
+
+function build(day,quick){
+ const p=phase(history.length), d=DAYS[day], steps=[];
+ const push=(section,o)=>steps.push(Object.assign({section},o));
+ (quick?[T('bike',240),...WARM.slice(2)]:WARM).forEach(e=>push('Warm up',{id:e.id,t:e.t}));
+ (quick?d.main.slice(0,5):d.main).forEach(e=>{const sets=quick?2:p.sets;
+  for(let i=1;i<=sets;i++) push(day==='C'&&e.id==='toss'?'Power':'Strength',{id:e.id,r:e.r,w:e.w,set:i,sets,rest:e.rest})});
+ push('Cardio',{id:d.cardio,t:quick?360:p.cardio});
+ COOL.forEach(e=>push('Stretch',{id:e.id,t:e.t}));
+ return steps;
+}
+const nextDay=()=>{const l=history[history.length-1];return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+
+/* ---------- sound ---------- */
+let ac=null, silent=null, voices=[];
+const synth=window.speechSynthesis;
+function loadVoices(){voices=synth?synth.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith('en')):[]}
+if(synth){loadVoices();synth.onvoiceschanged=()=>{loadVoices();if(view==='settings')settings()}}
+function say(text){
+ if(!cfg.voice||!synth)return;
+ try{synth.cancel();const u=new SpeechSynthesisUtterance(text);
+ const v=voices.find(v=>v.name===cfg.voiceName)||voices.find(v=>v.lang.replace('_','-')==='en-GB');
+ if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';
+ u.rate=cfg.rate;synth.speak(u)}catch(e){}
+}
+function beep(freq=880,dur=.15){
+ if(!cfg.beeps)return;
+ try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+ const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.25;
+ o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}
+}
+/* A looping near-silent clip makes the phone treat us as a media player, so headphone buttons reach the app. */
+function silentWav(){
+ const rate=8000,n=rate*10,b=new DataView(new ArrayBuffer(44+n));
+ const str=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+ str(0,'RIFF');b.setUint32(4,36+n,true);str(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
+ b.setUint32(24,rate,true);b.setUint32(28,rate,true);b.setUint16(32,1,true);b.setUint16(34,8,true);str(36,'data');b.setUint32(40,n,true);
+ for(let i=0;i<n;i++)b.setUint8(44+i,128+(i%2));
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function startMedia(){
+ if(!cfg.buttons||!('mediaSession' in navigator))return;
+ try{
+  if(!silent){silent=new Audio(silentWav());silent.loop=true}
+  silent.play().catch(()=>{});
+  const keep=fn=>()=>{silent.play().catch(()=>{});press(fn)};
+  [['play',keep(mainAction)],['pause',keep(mainAction)],['nexttrack',keep(mainAction)],['previoustrack',keep(repeat)]]
+   .forEach(([a,h])=>{try{navigator.mediaSession.setActionHandler(a,h)}catch(e){}});
+ }catch(e){}
+}
+let lastPress=0;
+function press(fn){const n=Date.now();if(n-lastPress<700)return;lastPress=n;fn()}
+function stopMedia(){if(silent)silent.pause()}
+let lock=null;
+async function wake(){try{if(navigator.wakeLock&&view==='player')lock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();tick()}});
+
+/* ---------- session ---------- */
+const app=document.getElementById('app');
+let view='home', ses=null, timer=null, quickMode=false;
+const persist=()=>save('session',ses);
+const cur=()=>ses.steps[ses.i];
+const ex=s=>{const e=X[s.id],swap=ses.swaps[s.id]&&e[2];return swap?{name:e[2],cue:e[3],key:s.id+'_alt'}:{name:e[0],cue:e[1],key:s.id,alt:e[2]}};
+const mins=s=>s>=60?Math.round(s/60*10)/10+' minute'+(s===60?'':'s'):s+' seconds';
+
+function announce(){
+ const s=cur(),e=ex(s);
+ if(ses.rest){const left=Math.round((ses.rest-Date.now())/1000);return say(`Rest ${left} seconds. Next, ${e.name}, set ${s.set}.`)}
+ if(s.t)return say(`${e.name}. ${mins(s.t)}. ${e.cue}`+(ses.running?'':' Press start when ready.'));
+ const w=weights[e.key];
+ say(`${e.name}. Set ${s.set} of ${s.sets}. ${/step/.test(s.r)?s.r:s.r.replace(/^(\d+)/,'$1 reps')}.${s.w&&w?'Last time you used '+w+' kilos. ':''}${s.set===1?e.cue:''} Tap done when finished.`);
+}
+function start(day){
+ ses={day,quick:quickMode,steps:build(day,quickMode),i:0,swaps:{},began:Date.now(),running:false,end:0,left:0,rest:0};
+ persist();openPlayer(`${DAYS[day].name}. ${phase(history.length).tip} `);
+}
+function openPlayer(intro){
+ view='player';startMedia();wake();beep(660,.1);
+ clearInterval(timer);timer=setInterval(tick,250);
+ draw();if(intro){const e=ex(cur());say(intro+`First up, ${e.name}. ${e.cue} Press start when ready.`)}else announce();
+}
+function mainAction(){
+ if(view!=='player')return;
+ const s=cur();
+ if(ses.rest){ses.rest=0;persist();draw();return announce()}
+ if(s.t){
+  if(ses.running){ses.running=false;ses.left=Math.max(0,ses.end-Date.now());say('Paused.')}
+  else{ses.running=true;const full=s.t*1000;ses.end=Date.now()+(ses.left||full);say(ses.left?'Carry on.':'Go.')}
+  ses.said={};persist();return draw();
+ }
+ saveWeight();advance(true);
+}
+function advance(done){
+ const s=cur();
+ ses.running=false;ses.left=0;ses.end=0;ses.said={};ses.rest=0;
+ if(ses.i>=ses.steps.length-1)return finish();
+ ses.i++;
+ const n=cur();
+ if(done&&!s.t&&!n.t)ses.rest=Date.now()+s.rest*1000;
+ else if(done&&s.t){ses.running=true;ses.end=Date.now()+(n.t?(n.t+8)*1000:0);if(!n.t)ses.running=false}
+ persist();draw();announce();
+}
+function back(){if(ses.i>0){ses.i--;ses.running=false;ses.left=0;ses.rest=0;ses.said={};persist();draw();announce()}}
+function repeat(){if(view==='player')announce()}
+function swap(){const s=cur();ses.swaps[s.id]=!ses.swaps[s.id];persist();draw();announce()}
+function tick(){
+ if(view!=='player'||!ses)return;
+ const s=cur();let left=null;
+ if(ses.rest)left=ses.rest-Date.now();else if(s.t&&ses.running)left=ses.end-Date.now();
+ if(left===null)return;
+ const sec=Math.max(0,Math.ceil(left/1000)),el=document.getElementById('time');
+ if(el)el.textContent=fmt(sec);
+ ses.said=ses.said||{};
+ const once=(k,f)=>{if(!ses.said[k]){ses.said[k]=1;f()}};
+ const total=ses.rest?s.rest:s.t;
+ if(total>=120&&sec===Math.round(total/2))once('half',()=>say('Halfway.'));
+ if(!ses.rest&&total>=60&&total<120&&/each side|halfway/i.test(X[s.id][0]+X[s.id][1])&&sec===Math.round(total/2))once('sw',()=>say('Change sides.'));
+ if(sec===10&&total>20)once('ten',()=>say('Ten seconds.'));
+ if(sec<=3&&sec>0)once('b'+sec,()=>beep(660,.1));
+ if(left<=0){
+  beep(1100,.4);
+  if(ses.rest){ses.rest=0;ses.said={};persist();draw();announce()}else advance(true);
+ }
+}
+function saveWeight(){
+ const i=document.getElementById('kg');
+ if(i&&i.value!==''&&+i.value>=0){weights[ex(cur()).key]=+i.value;save('weights',weights)}
+}
+function finish(){
+ const minutes=Math.max(1,Math.round((Date.now()-ses.began)/60000));
+ history.push({day:ses.day,date:new Date().toISOString(),minutes,quick:ses.quick});save('history',history);
+ ses=null;save('session',null);clearInterval(timer);stopMedia();if(lock)lock.release().catch(()=>{});
+ view='done';
+ say(`Session complete. ${minutes} minutes. That is ${history.length} in total. Great work.`);
+ app.innerHTML=`<h1>Session complete</h1><div class="card"><div class="reps">${minutes} min</div><p>Session number ${history.length}.</p></div><button class="big" data-a="home">Done</button>`;
+}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+
+function draw(){
+ const s=cur(),e=ex(s),pct=Math.round(ses.i/ses.steps.length*100);
+ let mid,label;
+ if(ses.rest){mid=`<p class="dim">Rest, then set ${s.set} of ${s.sets}</p><div class="timer" id="time">${fmt(Math.max(0,Math.ceil((ses.rest-Date.now())/1000)))}</div>`;label='Skip rest'}
+ else if(s.t){const left=ses.running?ses.end-Date.now():(ses.left||s.t*1000);mid=`<div class="timer" id="time">${fmt(Math.max(0,Math.ceil(left/1000)))}</div>`;label=ses.running?'Pause':(ses.left?'Resume':'Start')}
+ else{mid=`<p><span class="reps">${s.r}</span> &nbsp;<span class="dim">set ${s.set} of ${s.sets}</span></p>${s.w?`<label>Weight (kg) <input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="${weights[e.key]??''}"></label>`:''}`;label='Done ✓'}
+ const nx=ses.steps.slice(ses.i+1).find(n=>n.id!==s.id);
+ app.innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div>
+ <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2><p class="dim">${e.cue}</p>${mid}
+ <button class="big" data-a="main">${label}</button>
+ <div class="row"><button data-a="back">Back</button><button data-a="repeat">Say again</button><button data-a="skip">Skip</button></div>
+ <div class="row"><button data-a="swap"${X[s.id][2]?'':' disabled'}>Swap move</button><button data-a="home">Pause and exit</button><button data-a="end">Finish now</button></div>
+ <p class="dim small">${nx?'Coming up: '+ex(nx).name:'Last one.'}</p>`;
+}
+
+/* ---------- home, log, settings ---------- */
+function home(){
+ view='home';clearInterval(timer);stopMedia();if(synth)synth.cancel();
+ const saved=load('session',null),p=phase(history.length),nd=nextDay();
+ const weekAgo=Date.now()-7*864e5,week=history.filter(h=>Date.parse(h.date)>weekAgo).length;
+ app.innerHTML=`<h1>⛳ Fairway Fit</h1><p class="dim">${p.name} stage · ${week} of 3 sessions in the last 7 days · ${history.length} in total</p>
+ ${cfg.cleared?'':`<div class="card warn"><h3>Before your first session</h3><p class="small">If you have heart trouble, high blood pressure, diabetes, joint or back problems, or have not exercised for a long time, check with your GP first. Stop if you get chest pain, feel dizzy or faint, are unusually breathless, or feel a sharp pain. Ask gym staff to show you each machine once.</p><button data-a="clear">I understand</button></div>`}
+ ${saved?`<button class="big" data-a="resume">Resume ${DAYS[saved.day].name.split(':')[0]}</button>`:''}
+ <div class="card"><h3>Pick a session</h3>
+ ${Object.entries(DAYS).map(([k,d])=>`<button class="day${k===nd?' next':''}" data-a="start" data-v="${k}">${d.name}${k===nd?' (next)':''}<br><span class="dim small">${d.golf}</span></button>`).join('')}
+ <label><input type="checkbox" id="quick"${quickMode?' checked':''}> Short on time (shorter session)</label></div>
+ <div class="row"><button data-a="log">Progress</button><button data-a="settings">Sound</button><button data-a="help">How to use</button></div>`;
+}
+function log(){
+ view='log';
+ const first=body[0],last=body[body.length-1];
+ let chart='';
+ if(body.length>1){
+  const k=body.map(b=>b.kg),lo=Math.min(...k)-1,hi=Math.max(...k)+1;
+  chart=`<svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Body weight trend"><polyline fill="none" stroke="#c6f24e" stroke-width="3" points="${k.map((v,i)=>(5+i*290/(k.length-1)).toFixed(1)+','+(95-(v-lo)/(hi-lo)*90).toFixed(1)).join(' ')}"/></svg>`;
+ }
+ app.innerHTML=`<h1>Progress</h1><div class="card"><h3>Body weight</h3>
+ ${last?`<p><span class="reps">${last.kg} kg</span> <span class="dim">${(last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)} kg since ${new Date(first.date).toLocaleDateString('en-GB')}</span></p>`:'<p class="dim">Weigh in once a week, same day, first thing in the morning.</p>'}
+ ${chart}<label><input id="bw" type="number" inputmode="decimal" step="0.1" min="40" max="300" placeholder="kg"><button data-a="weigh">Save weigh-in</button></label></div>
+ <div class="card"><h3>Sessions</h3>${history.length?'<ul>'+history.slice(-12).reverse().map(h=>`<li>${new Date(h.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${DAYS[h.day].name} · ${h.minutes} min</li>`).join('')+'</ul>':'<p class="dim">None yet.</p>'}</div>
+ <button data-a="home">Back</button>`;
+}
+function settings(){
+ view='settings';
+ app.innerHTML=`<h1>Sound</h1><div class="card">
+ <label><input type="checkbox" data-c="voice"${cfg.voice?' checked':''}> Voice coach</label>
+ <label><input type="checkbox" data-c="beeps"${cfg.beeps?' checked':''}> Countdown beeps</label>
+ <label><input type="checkbox" data-c="buttons"${cfg.buttons?' checked':''}> Headphone buttons control the app</label>
+ <p class="dim small">Turn this off if you want to play your own music in another app.</p>
+ <label>Voice <select data-c="voiceName" style="max-width:240px;font:inherit"><option value="">Automatic (British)</option>${voices.map(v=>`<option${v.name===cfg.voiceName?' selected':''} value="${v.name.replace(/"/g,'&quot;')}">${v.name}</option>`).join('')}</select></label>
+ <label>Speed <input type="range" data-c="rate" min="0.7" max="1.3" step="0.1" value="${cfg.rate}"></label>
+ <button data-a="test">Test voice</button></div><button data-a="home">Back</button>`;
+}
+function help(){
+ view='help';
+ app.innerHTML=`<h1>How to use</h1><div class="card"><ul>
+ <li>Add it to your home screen: iPhone, Share then Add to Home Screen. Android, browser menu then Add to Home screen.</li>
+ <li>Connect your headphones, turn the volume up, pick a session.</li>
+ <li>Timed moves count down by themselves. For weights, tap <b>Done</b> after your set and the rest timer starts.</li>
+ <li>Headphone play/pause or next: Start, Pause, Done or Skip rest. Previous: say it again. Support varies between phones.</li>
+ <li>Keep the screen unlocked with the app in front, or the voice may stop.</li>
+ <li><b>Swap move</b> gives an easier option if a machine is busy or a move feels wrong.</li></ul></div>
+ <div class="card"><h3>For losing weight</h3><ul>
+ <li>Train 3 days a week, with a rest day between.</li>
+ <li>Walk most days, building toward 7,000 or more steps.</li>
+ <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
+ <button data-a="home">Back</button>`;
+}
+app.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a;
+ if(a==='main')return mainAction();
+ if(a==='back')return back();
+ if(a==='repeat')return repeat();
+ if(a==='skip')return advance(false);
+ if(a==='swap')return swap();
+ if(a==='start')return start(b.dataset.v);
+ if(a==='resume'){ses=load('session',null);if(!ses)return home();ses.said={};if(ses.running){ses.running=false;ses.left=Math.max(1000,ses.end-Date.now())}ses.rest=0;return openPlayer()}
+ if(a==='end'){
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to finish';return}
+  return finish();
+ }
+ if(a==='clear'){cfg.cleared=true;save('cfg',cfg);return home()}
+ if(a==='weigh'){const v=+document.getElementById('bw').value;if(v>=40&&v<=300){body.push({date:new Date().toISOString(),kg:v});save('body',body);log()}return}
+ if(a==='test')return say('Great. You are all set. Let us go and train.');
+ if(a==='log')return log();
+ if(a==='settings')return settings();
+ if(a==='help')return help();
+ if(a==='home'){
+  if(view==='player'){if(ses.running){ses.running=false;ses.left=Math.max(0,ses.end-Date.now())}persist();if(lock)lock.release().catch(()=>{})}
+  return home();
+ }
+});
+app.addEventListener('change',ev=>{
+ const t=ev.target;
+ if(t.id==='quick'){quickMode=t.checked;return}
+ if(t.id==='kg')return saveWeight();
+ const c=t.dataset.c;if(!c)return;
+ cfg[c]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;save('cfg',cfg);
+});
+home();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
