@@ -41,6 +41,7 @@ ul{padding-left:20px;margin:6px 0}
 @keyframes unmove{0%,40%{opacity:1}50%,90%{opacity:0}100%{opacity:1}}
 .pic span+span{color:var(--acc);animation:move 4s infinite ease-in-out}
 @keyframes move{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
+textarea,input[type=date]{display:block;width:100%;box-sizing:border-box;font:inherit;margin-top:6px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);color-scheme:dark}
 </style>
 </head>
 <body>
@@ -124,7 +125,7 @@ function build(day,quick){
  COOL.forEach(e=>push('Stretch',{id:e.id,t:e.t}));
  return steps;
 }
-const nextDay=()=>{const l=history.filter(h=>h.day!=='D').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+const nextDay=()=>{const l=history.filter(h=>h.day!=='D'&&h.day!=='own').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
 
 /* exercise days: every date with a finished session counts once. Rest days do not count. */
 const trained=list=>new Set(list.map(h=>new Date(h.date).toDateString()));
@@ -350,6 +351,33 @@ function draw(){
  <p class="dim small">${nx?'Coming up: '+ex(nx).name:'Last one.'}</p>`;
 }
 
+/* ---------- your own workouts ---------- */
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ymd=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function own(){
+ view='own';
+ app.innerHTML=`<h1>Log my own workout</h1><div class="card">
+ <label>Date <input id="owndate" type="date" value="${ymd(new Date())}" max="${ymd(new Date())}"></label>
+ <label style="display:block">What did you do?<textarea id="ownnote" rows="7" placeholder="Treadmill 15 min&#10;Bench press 50 kg x 10"></textarea></label>
+ <label>Minutes (optional) <input id="ownmin" type="number" inputmode="numeric" min="1" max="600"></label>
+ <p class="small" id="ownmsg"></p>
+ <button class="big" data-a="saveown">Save workout</button></div><button data-a="home">Back</button>`;
+ scrollTo(0,0);
+}
+function saveOwn(){
+ const note=document.getElementById('ownnote').value.trim(),v=document.getElementById('owndate').value,m=Math.round(+document.getElementById('ownmin').value);
+ const today=ymd(new Date());
+ if(!note||!v||v>today){document.getElementById('ownmsg').textContent=note?'Pick today or an earlier date.':'Type what you did first.';return}
+ history.push({day:'own',date:(v===today?new Date():new Date(v+'T12:00')).toISOString(),minutes:m>0?m:0,note});
+ history.sort((a,b)=>Date.parse(a.date)-Date.parse(b.date));
+ save('history',history);log();scrollTo(0,0);
+}
+function removeOwn(date){
+ const i=history.findIndex(h=>h.day==='own'&&h.date===date);
+ if(i<0||!confirm('Remove this workout?'))return;
+ history.splice(i,1);save('history',history);log();
+}
+
 /* ---------- home, log, settings ---------- */
 function home(){
  view='home';clearInterval(timer);stopMedia();hush();
@@ -361,6 +389,7 @@ function home(){
  <div class="card"><h3>Pick a session</h3>
  ${Object.entries(DAYS).map(([k,d])=>`<button class="day${k===nd?' next':''}" data-a="start" data-v="${k}">${d.name}${k===nd?' (next)':''}<br><span class="dim small">${d.golf}</span></button>`).join('')}
  <label><input type="checkbox" id="quick"${quickMode?' checked':''}> Short on time (shorter session)</label></div>
+ <button class="day" data-a="own">Log my own workout</button>
  <button class="day" data-a="moves">See every exercise</button>
  <div class="row"><button data-a="log">Progress</button><button data-a="settings">Sound</button><button data-a="help">How to use</button></div>`;
 }
@@ -380,7 +409,7 @@ function log(){
  app.innerHTML=`<h1>Progress</h1><div class="card"><h3>Body weight</h3>
  ${last?`<p><span class="reps">${last.kg} kg</span> <span class="dim">${(last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)} kg since ${new Date(first.date).toLocaleDateString('en-GB')}</span></p>`:'<p class="dim">Weigh in once a week, same day, first thing in the morning.</p>'}
  ${chart}<label><input id="bw" type="number" inputmode="decimal" step="0.1" min="40" max="300" placeholder="kg"><button data-a="weigh">Save weigh-in</button></label></div>
- <div class="card"><h3>Sessions</h3>${history.length?'<ul>'+history.slice(-12).reverse().map(h=>`<li>Day ${trained(history.slice(0,history.indexOf(h)+1)).size} · ${new Date(h.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${DAYS[h.day].name} · ${h.minutes} min</li>`).join('')+'</ul>':'<p class="dim">None yet.</p>'}</div>
+ <div class="card"><h3>Sessions</h3>${history.length?'<ul>'+history.slice(-12).reverse().map(h=>`<li>Day ${trained(history.slice(0,history.indexOf(h)+1)).size} · ${new Date(h.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${h.day==='own'?'My own workout':DAYS[h.day].name}${h.minutes?` · ${h.minutes} min`:''}${h.note?`<br><span class="dim small" style="white-space:pre-line">${esc(h.note)}</span><br><button data-a="delown" data-v="${h.date}">Remove</button>`:''}</li>`).join('')+'</ul>':'<p class="dim">None yet.</p>'}</div>
  <button data-a="home">Back</button>`;
 }
 function settings(){
@@ -431,6 +460,9 @@ app.addEventListener('click',ev=>{
  if(a==='weigh'){const v=+document.getElementById('bw').value;if(v>=40&&v<=300){body.push({date:new Date().toISOString(),kg:v});save('body',body);log()}return}
  if(a==='test')return say(L.test);
  if(a==='moves')return moves();
+ if(a==='own')return own();
+ if(a==='saveown')return saveOwn();
+ if(a==='delown')return removeOwn(b.dataset.v);
  if(a==='log')return log();
  if(a==='settings')return settings();
  if(a==='help')return help();
