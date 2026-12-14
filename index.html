@@ -31,10 +31,15 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .tag{display:inline-block;background:var(--line);border-radius:20px;padding:2px 12px;font-size:14px}
 .warn{border-color:var(--warn)}
 ul{padding-left:20px;margin:6px 0}
+.fig{width:100%;max-height:230px;background:var(--card);border:1px solid var(--line);border-radius:16px;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.fig .fl{stroke:var(--line);stroke-width:3}.fig .kit{fill:var(--line)}.fig .kitl{stroke:#4f7a5f;stroke-width:5}
+.fig .body{stroke:var(--ink);stroke-width:8}.fig .far{stroke:#7d9584;stroke-width:7}.fig .head{fill:var(--ink)}
+.fig .wt{fill:var(--acc)}.fig .cab,.fig .club,.fig .band{stroke:var(--acc);stroke-width:3}
 </style>
 </head>
 <body>
 <main id="app"></main>
+<script src="figures.js"></script>
 <script>
 "use strict";
 /* ---------- storage ---------- */
@@ -42,7 +47,7 @@ let mem={};
 const load=(k,d)=>{try{const v=localStorage.getItem('ff_'+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}};
 const save=(k,v)=>{mem[k]=v;try{localStorage.setItem('ff_'+k,JSON.stringify(v))}catch(e){}};
 let history=load('history',[]), weights=load('weights',{}), body=load('body',[]);
-let cfg=Object.assign({voice:true,beeps:true,buttons:true,voiceName:'',rate:1,cleared:false},load('cfg',{}));
+let cfg=Object.assign({voice:true,myVoice:true,beeps:true,buttons:true,voiceName:'',rate:1,cleared:false},load('cfg',{}));
 
 /* ---------- exercises: [name, coaching cue, easier/swap name, swap cue] ---------- */
 const X={
@@ -113,9 +118,25 @@ let ac=null, silent=null, voices=[];
 const synth=window.speechSynthesis;
 function loadVoices(){voices=synth?synth.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith('en')):[]}
 if(synth){loadVoices();synth.onvoiceschanged=()=>{loadVoices();if(view==='settings')settings()}}
-function say(text){
- if(!cfg.voice||!synth)return;
- try{synth.cancel();const u=new SpeechSynthesisUtterance(text);
+/* The coach's own recorded lines (voice/index.json maps each sentence to a clip). Phone voice is the fallback. */
+const clips={},voiceEl=new Audio();let seq=0;
+async function loadClips(){
+ try{const map=await (await fetch('voice/index.json')).json();
+ await Promise.all(Object.entries(map).map(async([text,f])=>{const r=await fetch('voice/'+f);if(r.ok)clips[text]=URL.createObjectURL(await r.blob())}));
+ }catch(e){}
+}
+function hush(){seq++;voiceEl.pause();if(synth)synth.cancel()}
+function say(...parts){
+ parts=parts.filter(Boolean);
+ if(!cfg.voice)return;
+ hush();
+ if(cfg.myVoice&&parts.every(p=>clips[p])){
+  const mine=seq;let i=0;
+  const next=()=>{if(mine!==seq||i>=parts.length)return;voiceEl.src=clips[parts[i++]];voiceEl.playbackRate=cfg.rate;voiceEl.play().catch(()=>{})};
+  voiceEl.onended=next;return next();
+ }
+ if(!synth)return;
+ try{const u=new SpeechSynthesisUtterance(parts.join(' '));
  const v=voices.find(v=>v.name===cfg.voiceName)||voices.find(v=>v.lang.replace('_','-')==='en-GB');
  if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';
  u.rate=cfg.rate;synth.speak(u)}catch(e){}
@@ -158,31 +179,41 @@ let view='home', ses=null, timer=null, quickMode=false;
 const persist=()=>save('session',ses);
 const cur=()=>ses.steps[ses.i];
 const ex=s=>{const e=X[s.id],swap=ses.swaps[s.id]&&e[2];return swap?{name:e[2],cue:e[3],key:s.id+'_alt'}:{name:e[0],cue:e[1],key:s.id,alt:e[2]}};
-const mins=s=>s>=60?Math.round(s/60*10)/10+' minute'+(s===60?'':'s'):s+' seconds';
+const mins=s=>(s>=120&&s%30===0?s/60+' minutes':s+' seconds')+'.';
+const repText=r=>(/step/.test(r)?r:r.replace(/^(\d+)/,'$1 reps'))+'.';
+const L={ready:'Press start when ready.',done:'Tap done when finished.',first:'First up.',rest:'Rest.',next:'Next.',paused:'Paused.',go:'Go.',on:'Carry on.',half:'Halfway.',sides:'Change sides.',ten:'Ten seconds.',end:'Session complete. Great work.',test:'Great. You are all set. Let us go and train.'};
+/* Every sentence the coach can say, so each one can be recorded. */
+function allLines(){
+ const out=[...Object.values(L)];
+ Object.values(X).forEach(e=>out.push(e[0]+'.',e[1],e[2]&&e[2]+'.',e[3]));
+ Object.values(DAYS).forEach(d=>{out.push(d.name+'.');d.main.forEach(e=>out.push(repText(e.r),mins(e.rest)))});
+ [0,9,24].forEach(n=>{const p=phase(n);out.push(p.tip,mins(p.cardio));for(let i=1;i<=p.sets;i++)out.push(`Set ${i} of ${p.sets}.`)});
+ [...WARM,...COOL,T('bike',240),T('cardio',360)].forEach(e=>out.push(mins(e.t)));
+ return [...new Set(out.filter(Boolean))];
+}
 
 function announce(){
- const s=cur(),e=ex(s);
- if(ses.rest){const left=Math.round((ses.rest-Date.now())/1000);return say(`Rest ${left} seconds. Next, ${e.name}, set ${s.set}.`)}
- if(s.t)return say(`${e.name}. ${mins(s.t)}. ${e.cue}`+(ses.running?'':' Press start when ready.'));
- const w=weights[e.key];
- say(`${e.name}. Set ${s.set} of ${s.sets}. ${/step/.test(s.r)?s.r:s.r.replace(/^(\d+)/,'$1 reps')}.${s.w&&w?'Last time you used '+w+' kilos. ':''}${s.set===1?e.cue:''} Tap done when finished.`);
+ const s=cur(),e=ex(s),name=e.name+'.';
+ if(ses.rest)return say(L.rest,mins(s.rest),L.next,name,`Set ${s.set} of ${s.sets}.`);
+ if(s.t)return say(name,mins(s.t),e.cue,ses.running?'':L.ready);
+ say(name,`Set ${s.set} of ${s.sets}.`,repText(s.r),s.set===1?e.cue:'',L.done);
 }
 function start(day){
  ses={day,quick:quickMode,steps:build(day,quickMode),i:0,swaps:{},began:Date.now(),running:false,end:0,left:0,rest:0};
- persist();openPlayer(`${DAYS[day].name}. ${phase(history.length).tip} `);
+ persist();openPlayer([DAYS[day].name+'.',phase(history.length).tip]);
 }
 function openPlayer(intro){
  view='player';startMedia();wake();beep(660,.1);
  clearInterval(timer);timer=setInterval(tick,250);
- draw();if(intro){const e=ex(cur());say(intro+`First up, ${e.name}. ${e.cue} Press start when ready.`)}else announce();
+ draw();if(intro){const e=ex(cur());say(...intro,L.first,e.name+'.',e.cue,L.ready)}else announce();
 }
 function mainAction(){
  if(view!=='player')return;
  const s=cur();
  if(ses.rest){ses.rest=0;persist();draw();return announce()}
  if(s.t){
-  if(ses.running){ses.running=false;ses.left=Math.max(0,ses.end-Date.now());say('Paused.')}
-  else{ses.running=true;const full=s.t*1000;ses.end=Date.now()+(ses.left||full);say(ses.left?'Carry on.':'Go.')}
+  if(ses.running){ses.running=false;ses.left=Math.max(0,ses.end-Date.now());say(L.paused)}
+  else{ses.running=true;const full=s.t*1000;ses.end=Date.now()+(ses.left||full);say(ses.left?L.on:L.go)}
   ses.said={};persist();return draw();
  }
  saveWeight();advance(true);
@@ -210,9 +241,9 @@ function tick(){
  ses.said=ses.said||{};
  const once=(k,f)=>{if(!ses.said[k]){ses.said[k]=1;f()}};
  const total=ses.rest?s.rest:s.t;
- if(total>=120&&sec===Math.round(total/2))once('half',()=>say('Halfway.'));
- if(!ses.rest&&total>=60&&total<120&&/each side|halfway/i.test(X[s.id][0]+X[s.id][1])&&sec===Math.round(total/2))once('sw',()=>say('Change sides.'));
- if(sec===10&&total>20)once('ten',()=>say('Ten seconds.'));
+ if(total>=120&&sec===Math.round(total/2))once('half',()=>say(L.half));
+ if(!ses.rest&&total>=60&&total<120&&/each side|halfway/i.test(X[s.id][0]+X[s.id][1])&&sec===Math.round(total/2))once('sw',()=>say(L.sides));
+ if(sec===10&&total>20)once('ten',()=>say(L.ten));
  if(sec<=3&&sec>0)once('b'+sec,()=>beep(660,.1));
  if(left<=0){
   beep(1100,.4);
@@ -228,7 +259,7 @@ function finish(){
  history.push({day:ses.day,date:new Date().toISOString(),minutes,quick:ses.quick});save('history',history);
  ses=null;save('session',null);clearInterval(timer);stopMedia();if(lock)lock.release().catch(()=>{});
  view='done';
- say(`Session complete. ${minutes} minutes. That is ${history.length} in total. Great work.`);
+ say(L.end);
  app.innerHTML=`<h1>Session complete</h1><div class="card"><div class="reps">${minutes} min</div><p>Session number ${history.length}.</p></div><button class="big" data-a="home">Done</button>`;
 }
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -241,8 +272,9 @@ function draw(){
  else{mid=`<p><span class="reps">${s.r}</span> &nbsp;<span class="dim">set ${s.set} of ${s.sets}</span></p>${s.w?`<label>Weight (kg) <input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="${weights[e.key]??''}"></label>`:''}`;label='Done ✓'}
  const nx=ses.steps.slice(ses.i+1).find(n=>n.id!==s.id);
  app.innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div>
- <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2><p class="dim">${e.cue}</p>${mid}
+ <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2>${FIG(e.key,e.name)}${mid}
  <button class="big" data-a="main">${label}</button>
+ <p class="dim">${e.cue}</p>
  <div class="row"><button data-a="back">Back</button><button data-a="repeat">Say again</button><button data-a="skip">Skip</button></div>
  <div class="row"><button data-a="swap"${X[s.id][2]?'':' disabled'}>Swap move</button><button data-a="home">Pause and exit</button><button data-a="end">Finish now</button></div>
  <p class="dim small">${nx?'Coming up: '+ex(nx).name:'Last one.'}</p>`;
@@ -250,7 +282,7 @@ function draw(){
 
 /* ---------- home, log, settings ---------- */
 function home(){
- view='home';clearInterval(timer);stopMedia();if(synth)synth.cancel();
+ view='home';clearInterval(timer);stopMedia();hush();
  const saved=load('session',null),p=phase(history.length),nd=nextDay();
  const weekAgo=Date.now()-7*864e5,week=history.filter(h=>Date.parse(h.date)>weekAgo).length;
  app.innerHTML=`<h1>⛳ Fairway Fit</h1><p class="dim">${p.name} stage · ${week} of 3 sessions in the last 7 days · ${history.length} in total</p>
@@ -259,7 +291,13 @@ function home(){
  <div class="card"><h3>Pick a session</h3>
  ${Object.entries(DAYS).map(([k,d])=>`<button class="day${k===nd?' next':''}" data-a="start" data-v="${k}">${d.name}${k===nd?' (next)':''}<br><span class="dim small">${d.golf}</span></button>`).join('')}
  <label><input type="checkbox" id="quick"${quickMode?' checked':''}> Short on time (shorter session)</label></div>
+ <button class="day" data-a="moves">See every exercise</button>
  <div class="row"><button data-a="log">Progress</button><button data-a="settings">Sound</button><button data-a="help">How to use</button></div>`;
+}
+function moves(){
+ view="moves";
+ app.innerHTML=`<h1>Exercises</h1><button data-a="home">Back</button>`+Object.entries(X).map(([id,e])=>`<div class="card"><h3>${e[0]}</h3>${FIG(id,e[0])}<p class="dim small">${e[1]}</p>${e[2]?`<p class="small">Easier or swap: ${e[2]}</p>${FIG(id+"_alt",e[2])}`:""}</div>`).join("")+`<button data-a="home">Back</button>`;
+ scrollTo(0,0);
 }
 function log(){
  view='log';
@@ -279,10 +317,11 @@ function settings(){
  view='settings';
  app.innerHTML=`<h1>Sound</h1><div class="card">
  <label><input type="checkbox" data-c="voice"${cfg.voice?' checked':''}> Voice coach</label>
+ ${Object.keys(clips).length?`<label><input type="checkbox" data-c="myVoice"${cfg.myVoice?' checked':''}> Coach in my own voice</label>`:''}
  <label><input type="checkbox" data-c="beeps"${cfg.beeps?' checked':''}> Countdown beeps</label>
  <label><input type="checkbox" data-c="buttons"${cfg.buttons?' checked':''}> Headphone buttons control the app</label>
  <p class="dim small">Turn this off if you want to play your own music in another app.</p>
- <label>Voice <select data-c="voiceName" style="max-width:240px;font:inherit"><option value="">Automatic (British)</option>${voices.map(v=>`<option${v.name===cfg.voiceName?' selected':''} value="${v.name.replace(/"/g,'&quot;')}">${v.name}</option>`).join('')}</select></label>
+ <label>Phone voice <select data-c="voiceName" style="max-width:240px;font:inherit"><option value="">Automatic (British)</option>${voices.map(v=>`<option${v.name===cfg.voiceName?' selected':''} value="${v.name.replace(/"/g,'&quot;')}">${v.name}</option>`).join('')}</select></label>
  <label>Speed <input type="range" data-c="rate" min="0.7" max="1.3" step="0.1" value="${cfg.rate}"></label>
  <button data-a="test">Test voice</button></div><button data-a="home">Back</button>`;
 }
@@ -317,7 +356,8 @@ app.addEventListener('click',ev=>{
  }
  if(a==='clear'){cfg.cleared=true;save('cfg',cfg);return home()}
  if(a==='weigh'){const v=+document.getElementById('bw').value;if(v>=40&&v<=300){body.push({date:new Date().toISOString(),kg:v});save('body',body);log()}return}
- if(a==='test')return say('Great. You are all set. Let us go and train.');
+ if(a==='test')return say(L.test);
+ if(a==='moves')return moves();
  if(a==='log')return log();
  if(a==='settings')return settings();
  if(a==='help')return help();
@@ -333,7 +373,7 @@ app.addEventListener('change',ev=>{
  const c=t.dataset.c;if(!c)return;
  cfg[c]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;save('cfg',cfg);
 });
-home();
+home();loadClips();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
