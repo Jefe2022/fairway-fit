@@ -81,21 +81,160 @@ breathe:[FRONT,'120,24 120,38 120,90 98,56 90,80 110,120 106,150 | 142,56 150,80
 /* app exercise key (swap moves end _alt) -> picture */
 const KEY={bike_alt:'cross',catcow_alt:'catsit',openbook_alt:'turn',legpress_alt:'sitstand',rdl_alt:'pullthrough',bridge_alt:'bridge2',legcurl_alt:'bandcurl',calf_alt:'calfsit',pallof_alt:'pallof',deadbug_alt:'heeltap',birddog_alt:'benchdog',chest_alt:'incline',row_alt:'machinerow',pulldown_alt:'pulldown',shoulder:'press',shoulder_alt:'landmine',facepull_alt:'apart',curl_alt:'curl',wrist_alt:'towel',chop_alt:'chop',lift_alt:'diag',toss_alt:'turn',goblet_alt:'boxsquat',step_alt:'split',carry_alt:'farmer',incline:'incwalk',incline_alt:'bike',rower_alt:'cross',intervals:'bike',intervals_alt:'cross',hipflex_alt:'hipstand',ham_alt:'hamsit',fig4_alt:'fig4lie',thread_alt:'seatrot'};
 
+/* ---------- 3D drawing: the poses get depth, a body, a floor and a camera you can spin ---------- */
+const FRONTAL=new Set(['circles','turn','press','apart','breathe']);   // drawn facing us, not side-on
+const TWOHAND=new Set(['rdl_','pullthrough','goblet','boxsquat','diag','chop','lift','pallof','row','facepull','toss','landmine','towel']);
+const ONE=new Set(['carry']);                                          // weight in one hand only
 const parse=s=>s.replace('|',' ').trim().split(/\s+/).map(p=>p.split(',').map(Number));
-const anim=(attr,a,b)=>a===b?'':`<animate attributeName="${attr}" values="${a};${a};${b};${b};${a}" keyTimes="0;.12;.45;.62;1" dur="3.2s" repeatCount="indefinite"/>`;
-return function(key,label){
- const m=M[KEY[key]||key];if(!m)return '';
- const A=parse(m[0]),B=parse(m[1]),far=A.length>7;
- const poly=(cls,idx)=>{const s=P=>idx.map(i=>P[i].join(',')).join(' ');return `<polyline class="${cls}" points="${s(A)}">${anim('points',s(A),s(B))}</polyline>`};
- const dot=(cls,i,r,dy=0)=>`<circle class="${cls}" cx="${A[i][0]}" cy="${A[i][1]+dy}" r="${r}">${anim('cx',A[i][0],B[i][0])}${anim('cy',A[i][1]+dy,B[i][1]+dy)}</circle>`;
- const extra=m[3]||'';let under='',over='';
- if(extra==='db'||extra==='db2')over=dot('wt',4,7)+(far&&extra==='db2'?dot('wt',8,7):'');
- if(extra==='ball')over=dot('wt',4,10);
- if(extra==='bar')over=dot('wt',4,5);
- if(extra==='pad'||extra==='plate')over=dot('wt',6,extra==='pad'?7:11);
- if((extra==='club'||extra==='band')&&far)over=poly(extra,[4,8]);
- if(extra.startsWith('cable:')){const c=extra.slice(6),s=P=>c+' '+P[4].join(',');under=`<polyline class="cab" points="${s(A)}">${anim('points',s(A),s(B))}</polyline>`;over=dot('wt',4,5)}
- return `<svg class="fig" viewBox="0 0 240 160" role="img" aria-label="How to do: ${label||''}">${FLOOR}${m[2]}${under}
- ${far?poly('far',[1,7,8])+poly('far',[2,9,10]):''}${poly('body',[1,2])}${poly('body',[2,5,6])}${poly('body',[1,3,4])}${dot('head',0,11)}${over}</svg>`;
-};
+
+/* Turn the flat kit drawings (boxes, lines, wheels) into solid 3D pieces. */
+function kit(svg){
+ const boxes=[],lines=[],wheels=[];
+ for(const m of svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g))boxes.push(m.slice(1).map(Number));
+ for(const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g))wheels.push(m.slice(1).map(Number));
+ for(const m of svg.matchAll(/<path d="([^"]+)"/g)){
+  let x=0,y=0;
+  for(const c of m[1].matchAll(/([MLHV])([^MLHV]+)/g)){
+   const n=c[2].trim().split(/[ ,]+/).map(Number),from=[x,y];
+   if(c[1]==='H')x=n[0];else if(c[1]==='V')y=n[0];else{x=n[0];y=n[1]}
+   if(c[1]!=='M')lines.push([from,[x,y]]);
+   for(let i=2;i+1<n.length;i+=2){const f=[x,y];x=n[i];y=n[i+1];lines.push([f,[x,y]])}
+  }
+ }
+ return {boxes,lines,wheels};
+}
+
+/* Pose -> named 3D joints. z is towards the viewer. */
+function joints(P,name){
+ const front=FRONTAL.has(name),far=P.length>7;
+ const [h,n,p,e,w,k,f]=P,e2=far?P[7]:e,w2=far?P[8]:w,k2=far?P[9]:k,f2=far?P[10]:f;
+ const at=(q,z,dx=0)=>[q[0]+dx,q[1],z];
+ const hand=TWOHAND.has(name)?4:13;
+ if(front){
+  const s=far?1:0;   // near arm is drawn on the left of the picture
+  return {head:at(h,0),neck:at(n,0),hipc:at(p,0),
+   sh:[at(n,0,-13*s),at(n,0,13*s)],hip:[at(p,0,-8),at(p,0,8)],
+   el:[at(e,4),at(e2,4)],ha:[at(w,8),at(w2,8)],kn:[at(k,0),at(k2,0)],ft:[at(f,0),at(f2,0)]};
+ }
+ return {head:at(h,0),neck:at(n,0),hipc:at(p,0),
+  sh:[at(n,13),at(n,-13)],hip:[at(p,8),at(p,-8)],
+  el:[at(e,TWOHAND.has(name)?11:16),at(e2,TWOHAND.has(name)?-11:-16)],ha:[at(w,hand),at(w2,-hand)],
+  kn:[at(k,10),at(k2,-10)],ft:[at(f,10),at(f2,-10)]};
+}
+const mix=(a,b,t)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],t)):typeof a==='object'?Object.fromEntries(Object.keys(a).map(k=>[k,mix(a[k],b[k],t)])):a+(b-a)*t;
+
+const view={},CYCLE=4200;
+function paint(cv,now){
+ const key=cv.dataset.k,name=KEY[key]||key,m=M[name];if(!m)return;
+ const wpx=cv.clientWidth,hpx=Math.round(wpx*.72),dpr=Math.min(2,window.devicePixelRatio||1);
+ if(!wpx)return;
+ if(cv.width!==Math.round(wpx*dpr)){cv.width=Math.round(wpx*dpr);cv.height=Math.round(hpx*dpr)}
+ const g=cv.getContext('2d');
+ g.setTransform(cv.width/240,0,0,cv.height/172.8,0,0);g.clearRect(0,0,240,173);g.lineCap=g.lineJoin='round';
+ /* start, move, hold the finish, move back */
+ const u=(now%CYCLE)/CYCLE,ease=x=>x*x*(3-2*x);
+ const t=u<.2?0:u<.45?ease((u-.2)/.25):u<.7?1:u<.95?1-ease((u-.7)/.25):0;
+ const v=view[key]||(view[key]={yaw:FRONTAL.has(name)?.42:.62,held:false});
+ const yaw=v.yaw+(v.held?0:Math.sin(now/2600)*.12),pitch=.26;
+ const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const pr=q=>{const x=q[0]-120,y=q[1]-100,z=q[2]||0,X=x*cy-z*sy,Z=x*sy+z*cy,Y=y*cp+Z*sp,d=Z*cp-y*sp,s=1+d/900;return [120+X*s,103+Y*s,d,s]};
+ const path=(pts,close)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(close)g.closePath()};
+
+ /* floor grid */
+ g.fillStyle='rgba(255,255,255,.035)';path([[12,152,-55],[228,152,-55],[228,152,55],[12,152,55]].map(pr),1);g.fill();
+ g.strokeStyle='rgba(169,191,174,.2)';g.lineWidth=.8;
+ for(let x=12;x<=228;x+=27){path([pr([x,152,-55]),pr([x,152,55])]);g.stroke()}
+ for(let z=-55;z<=55;z+=22){path([pr([12,152,z]),pr([228,152,z])]);g.stroke()}
+
+ const A=joints(parse(m[0]),name),B=joints(parse(m[1]),name),J=mix(A,B,t);
+ /* shadow under the body */
+ g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=13;
+ const sh=q=>pr([q[0],152,q[2]]);
+ [[J.neck,J.hipc],[J.hip[0],J.kn[0]],[J.kn[0],J.ft[0]],[J.hip[1],J.kn[1]],[J.kn[1],J.ft[1]]].forEach(l=>{path(l.map(sh));g.stroke()});
+
+ const items=[];
+ const add=(depth,fn)=>items.push([depth,fn]);
+ /* a shaded tube: dark edge, main colour, light stripe on top */
+ const tube=(a,b,r,c,bias=0)=>{const p=pr(a),q=pr(b);add((p[2]+q[2])/2+bias,()=>{
+  const w=r*(p[3]+q[3])/2;
+  [[c[0],w*2,0],[c[1],w*1.5,-w*.14],[c[2],w*.55,-w*.42]].forEach(([col,lw,o])=>{g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(p[0]+o,p[1]+o);g.lineTo(q[0]+o,q[1]+o);g.stroke()});
+ })};
+ const ball=(a,r,c,bias=0)=>{const p=pr(a);add(p[2]+bias,()=>{
+  const R=r*p[3],gr=g.createRadialGradient(p[0]-R*.4,p[1]-R*.45,R*.1,p[0],p[1],R);
+  gr.addColorStop(0,c[2]);gr.addColorStop(.55,c[1]);gr.addColorStop(1,c[0]);g.fillStyle=gr;g.beginPath();g.arc(p[0],p[1],R,0,7);g.fill();
+ })};
+ const face=(pts,col,bias=0)=>{const q=pts.map(pr);add(q.reduce((s,p)=>s+p[2],0)/q.length+bias,()=>{g.fillStyle=col;g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=.8;path(q,1);g.fill();g.stroke()})};
+
+ const SKIN=['#8a5a3c','#d39a72','#f3c9a6'],SHIRT=['#4f7a12','#9fd12f','#dbff8a'],SHORTS=['#1d3557','#3f6fb0','#8fb8ee'],
+  SHOE=['#777','#e8e8e8','#fff'],HAIR=['#1c120c','#3b2a1e','#6b5140'],IRON=['#111','#3a3f45','#aab2bb'],PAD=['#1f3d2b','#3f6b50','#7fae8f'];
+ /* far side a shade darker so left and right are easy to tell apart */
+ const dim=c=>c.map(h=>'#'+[1,3,5].map((i)=>{const s=h.length===4?h[(i+1)/2].repeat(2):h.substr(i,2);return Math.round(parseInt(s,16)*.68).toString(16).padStart(2,'0')}).join(''));
+ [0,1].forEach(i=>{
+  const c=x=>i?dim(x):x,elb=J.el[i],han=J.ha[i],kn=J.kn[i],ft=J.ft[i];
+  tube(J.sh[i],elb,5.6,c(SHIRT));tube(elb,han,4.3,c(SKIN));ball(han,4.6,c(SKIN),.3);
+  tube(J.hip[i],kn,7.4,c(SHORTS));tube(kn,ft,5,c(SKIN));
+  const toe=FRONTAL.has(name)?[ft[0],ft[1],ft[2]+11]:[ft[0]+11,ft[1],ft[2]];
+  tube(ft,toe,4.4,c(SHOE),.5);
+ });
+ face([J.sh[0],J.sh[1],J.hip[1],J.hip[0]],'#86b527');
+ tube(J.sh[0],J.sh[1],6,SHIRT);tube(J.hip[0],J.hip[1],7,SHORTS);
+ tube(J.sh[0],J.hip[0],6.4,SHIRT);tube(J.sh[1],J.hip[1],6.4,dim(SHIRT));tube(J.neck,J.hipc,9.5,SHIRT,.2);
+ tube(J.neck,J.head,4,SKIN,-.2);
+ ball(J.head,11,SKIN,.5);
+ const face_=FRONTAL.has(name)?[0,0,9]:[8,1,0];
+ ball([J.head[0]+face_[0],J.head[1]+face_[1],face_[2]],2.6,SKIN,2);      // nose shows which way to face
+ const back=FRONTAL.has(name)?[0,-6,-3]:[-3,-6,0];
+ ball([J.head[0]+back[0],J.head[1]+back[1],back[2]],9,HAIR,.2);
+
+ /* gym kit */
+ const K=kit(m[2]);
+ K.boxes.forEach(([x,y,w,h])=>{
+  const d=h>40?16:24,c=(z)=>[[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]];
+  face(c(-d),'#2f5540',-6);face(c(d),'#3f6b50',-6);
+  face([[x,y,-d],[x+w,y,-d],[x+w,y,d],[x,y,d]],'#5d9273',-6);
+  face([[x,y,-d],[x,y,d],[x,y+h,d],[x,y+h,-d]],'#35604a',-6);
+  face([[x+w,y,-d],[x+w,y,d],[x+w,y+h,d],[x+w,y+h,-d]],'#35604a',-6);
+ });
+ K.lines.forEach(([a,b])=>[-18,18].forEach(z=>tube([a[0],a[1],z],[b[0],b[1],z],2.6,PAD,-7)));
+ K.wheels.forEach(([x,y,r])=>{const q=[];for(let a=0;a<=20;a++)q.push(pr([x+r*Math.cos(a*.314),y+r*Math.sin(a*.314),0]));
+  add(q[0][2]-8,()=>{g.strokeStyle='#5d9273';g.lineWidth=4.5;path(q);g.stroke()})});
+
+ /* things held */
+ const ex=m[3]||'',mid=[0,1,2].map(i=>(J.ha[0][i]+J.ha[1][i])/2);
+ const bell=p=>{tube([p[0],p[1],p[2]-7],[p[0],p[1],p[2]+7],2.2,IRON,1);ball([p[0],p[1],p[2]-7],6,IRON,1);ball([p[0],p[1],p[2]+7],6,IRON,1)};
+ const LIME=['#6a8f14','#c6f24e','#f0ffc4'];
+ if(ex==='db'||ex==='db2'){ if(TWOHAND.has(name))bell(mid);else J.ha.slice(0,ONE.has(name)?1:2).forEach(bell)}
+ if(ex==='ball')ball(mid,10,['#7a3b00','#f0902a','#ffd29a'],3);
+ if(ex==='bar')tube(J.ha[0],J.ha[1],2.4,IRON,1);
+ if(ex==='pad')tube([J.ft[0][0],J.ft[0][1],-18],[J.ft[0][0],J.ft[0][1],18],6,PAD,1);
+ if(ex==='plate')face([[J.ft[0][0]+6,J.ft[0][1]-18,-22],[J.ft[0][0]+6,J.ft[0][1]-18,22],[J.ft[0][0]+10,J.ft[0][1]+18,22],[J.ft[0][0]+10,J.ft[0][1]+18,-22]],'#8a9299',1);
+ if(ex==='club'){const a=J.ha[0],b=J.ha[1];tube(a,b,1.8,LIME,2)}
+ if(ex==='band')tube(J.ha[0],J.ha[1],1.6,LIME,2);
+ if(ex.startsWith('cable:')){const c=ex.slice(6).split(',').map(Number),to=name==='pulldown'?null:mid;
+  if(name==='pulldown'){const l=[mid[0],mid[1],26],r=[mid[0],mid[1],-26];tube(l,r,2.4,IRON,2);tube([c[0],c[1],0],mid,1.1,LIME,1)}
+  else{tube([c[0],c[1],0],to,1.1,LIME,1);ball(mid,3.6,IRON,2)}
+  ball([c[0],c[1],0],4,IRON)}
+
+ items.sort((a,b)=>a[0]-b[0]).forEach(i=>i[1]());
+
+ /* caption */
+ g.font='700 10px system-ui,sans-serif';g.fillStyle=t<.5?'#f2f6f0':'#c6f24e';g.textAlign='left';
+ g.fillText(t===0?'START':t===1?'FINISH':'',9,15);
+ if(!v.held){g.textAlign='right';g.font='9px system-ui,sans-serif';g.fillStyle='#a9bfae';g.fillText('drag to turn ↔',231,15)}
+}
+
+/* drag a picture sideways to spin it */
+let drag=null;
+document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.fig');if(c&&view[c.dataset.k])drag={v:view[c.dataset.k],x:e.clientX,yaw:view[c.dataset.k].yaw}});
+document.addEventListener('pointermove',e=>{if(drag&&Math.abs(e.clientX-drag.x)>3){drag.v.held=true;drag.v.yaw=drag.yaw+(e.clientX-drag.x)*.012}});
+['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,()=>drag=null));
+
+/* redraw only the pictures that are on screen */
+function loop(now){
+ document.querySelectorAll('canvas.fig').forEach(c=>{const r=c.getBoundingClientRect();if(r.bottom>-20&&r.top<innerHeight+20)paint(c,window.figTime??now)});
+ requestAnimationFrame(loop);
+}
+if(typeof requestAnimationFrame==='function')requestAnimationFrame(loop);
+
+return (key,label)=>M[KEY[key]||key]?`<canvas class="fig" data-k="${key}" role="img" aria-label="How to do: ${label||''}"></canvas>`:'';
 })();
