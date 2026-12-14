@@ -33,9 +33,14 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 ul{padding-left:20px;margin:6px 0}
 .fig{display:block;width:100%;aspect-ratio:240/172.8;border:1px solid var(--line);border-radius:16px;background:radial-gradient(circle at 50% 35%,#2a4d39,#13271c);touch-action:pan-y;cursor:grab}
 .pic{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#dfe8f0}
-.pic img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.pic{width:100%;max-width:290px;margin:0 auto;aspect-ratio:498/562}
+.pic img{position:absolute;top:0;left:0;width:200.8%;max-width:none;height:100%}
+.pic img+img{left:-100.8%;animation:move 2s infinite ease-in-out}
 .pic span{position:absolute;bottom:6px;left:6px;background:var(--bg);color:var(--ink);font-size:11px;font-weight:700;border-radius:8px;padding:1px 8px}
-.pic span:last-child{left:auto;right:6px;color:var(--acc)}
+.pic span:first-of-type{animation:unmove 2s infinite ease-in-out}
+@keyframes unmove{0%,40%{opacity:1}50%,90%{opacity:0}100%{opacity:1}}
+.pic span+span{color:var(--acc);animation:move 2s infinite ease-in-out}
+@keyframes move{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -48,7 +53,7 @@ let mem={};
 const load=(k,d)=>{try{const v=localStorage.getItem('ff_'+k);return v?JSON.parse(v):(k in mem?mem[k]:d)}catch(e){return k in mem?mem[k]:d}};
 const save=(k,v)=>{mem[k]=v;try{localStorage.setItem('ff_'+k,JSON.stringify(v))}catch(e){}};
 let history=load('history',[]), weights=load('weights',{}), body=load('body',[]);
-let cfg=Object.assign({voice:true,myVoice:true,beeps:true,buttons:true,voiceName:'',rate:1,cleared:false},load('cfg',{}));
+let cfg=Object.assign({voice:true,myVoice:true,beeps:true,buttons:true,music:true,musicVol:.5,voiceName:'',rate:1,cleared:false},load('cfg',{}));
 
 /* ---------- exercises: [name, coaching cue, easier/swap name, swap cue] ---------- */
 const X={
@@ -100,10 +105,10 @@ const T=(id,t)=>({id,t}), S=(id,r,rest=75,w=true,s)=>({id,r,rest,w,s});
 const WARM=[T('bike',300),T('circles',45),T('catcow',60),T('hinge',45),T('openbook',90),T('swingw',60)];
 const COOL=[T('hipflex',80),T('ham',80),T('fig4',80),T('thread',80),T('doorway',60),T('breathe',60)];
 const DAYS={
-A:{name:'Day A: Legs and core',golf:'A stable base and hip power',main:[S('legpress','12'),S('rdl','10'),S('bridge','15',60,false),S('legcurl','12',60),S('pallof','10 each side',45),S('deadbug','8 each side',45,false),S('calf','15',45)],cardio:'incline'},
-B:{name:'Day B: Upper body and turn',golf:'Posture, shoulders and rotation',main:[S('chest','12'),S('row','12'),S('pulldown','12'),S('facepull','15',60),S('shoulder','10'),S('chop','10 each side',60),S('curl','12',45),S('wrist','15',45)],cardio:'rower'},
-C:{name:'Day C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'},
-D:{name:'Day D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]}
+A:{name:'Workout A: Legs and core',golf:'A stable base and hip power',main:[S('legpress','12'),S('rdl','10'),S('bridge','15',60,false),S('legcurl','12',60),S('pallof','10 each side',45),S('deadbug','8 each side',45,false),S('calf','15',45)],cardio:'incline'},
+B:{name:'Workout B: Upper body and turn',golf:'Posture, shoulders and rotation',main:[S('chest','12'),S('row','12'),S('pulldown','12'),S('facepull','15',60),S('shoulder','10'),S('chop','10 each side',60),S('curl','12',45),S('wrist','15',45)],cardio:'rower'},
+C:{name:'Workout C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'},
+D:{name:'Workout D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]}
 };
 const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Finish every set feeling you could do four more.'}
  :n<24?{name:'Build',sets:3,cardio:900,tip:'When all reps feel good, go up by the smallest weight step.'}
@@ -121,8 +126,12 @@ function build(day,quick){
 }
 const nextDay=()=>{const l=history.filter(h=>h.day!=='D').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
 
+/* exercise days: every date with a finished session counts once. Rest days do not count. */
+const trained=list=>new Set(list.map(h=>new Date(h.date).toDateString()));
+const dayNo=()=>{const d=trained(history);d.add(new Date().toDateString());return d.size};
+const dayDone=()=>trained(history).has(new Date().toDateString());
 /* one picture per move: start on the left, finish on the right */
-const PIC=(k,n)=>`<div class="pic"><img src="img/${k}.jpg" data-k="${k}" alt="How to do: ${n}" loading="lazy" onerror="this.parentNode.outerHTML=FIG(this.dataset.k,this.alt)"><span>START</span><span>FINISH</span></div>`;
+const PIC=(k,n)=>`<div class="pic"><img src="img/${k}.jpg" data-k="${k}" alt="How to do: ${n}" loading="lazy" onerror="this.parentNode.outerHTML=FIG(this.dataset.k,this.alt)"><img src="img/${k}.jpg" alt="" loading="lazy"><span>START</span><span>FINISH</span></div>`;
 /* keep a copy of pictures and voice for when there is no signal */
 function keepOffline(){
  if(typeof caches==='undefined'||!navigator.onLine)return;
@@ -156,7 +165,7 @@ function say(...parts){
  try{const u=new SpeechSynthesisUtterance(parts.join(' '));
  const v=voices.find(v=>v.name===cfg.voiceName)||voices.find(v=>v.lang.replace('_','-')==='en-GB');
  if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';
- u.rate=cfg.rate;synth.speak(u)}catch(e){}
+ u.rate=cfg.rate;duck(true);u.onend=u.onerror=()=>duck(false);synth.speak(u)}catch(e){}
 }
 function beep(freq=880,dur=.15){
  if(!cfg.beeps)return;
@@ -185,10 +194,45 @@ function startMedia(){
 }
 let lastPress=0;
 function press(fn){const n=Date.now();if(n-lastPress<700)return;lastPress=n;fn()}
-function stopMedia(){if(silent)silent.pause()}
+function stopMedia(){if(silent)silent.pause();music.pause()}
 let lock=null;
 async function wake(){try{if(navigator.wakeLock&&view==='player')lock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();tick()}});
+
+/* Background music is made here in the app, so there is nothing to download or license.
+   Volume is built into the clip because iPhones ignore the volume control on audio. */
+const music=new Audio();music.loop=true;let tune=null,tuneLevel=null;
+function tuneWav(level){
+ const rate=22050,beat=.6,n=Math.round(rate*beat*32),d=new Float32Array(n);
+ const add=(at,len,fn)=>{const a=Math.round(at*rate);for(let i=0;i<len*rate;i++)d[(a+i)%n]+=fn(i/rate)};
+ const sin=(f,t)=>Math.sin(2*Math.PI*f*t),env=(t,len)=>Math.min(1,t/.02,(len-t)/.08);
+ let seed=1;const noise=()=>(seed=(seed*16807)%2147483647)/1073741824-1;
+ [[110,220,261.6,329.6],[87.3,174.6,220,261.6],[130.8,261.6,329.6,392],[98,196,246.9,293.7]].forEach(([bass,...chord],bar)=>{
+  const t0=bar*8*beat;
+  chord.forEach(f=>add(t0,8*beat,t=>.07*sin(f,t)*Math.min(1,t/.4,(8*beat-t)/.4)));
+  for(let b=0;b<8;b++){const at=t0+b*beat;
+   add(at,.25,t=>.55*Math.sin(2*Math.PI*(50*t+4*(1-Math.exp(-t*25))))*Math.exp(-t*14));
+   add(at+beat/2,.05,t=>.08*noise()*Math.exp(-t*80));
+   add(at,beat*.9,t=>.22*sin(bass,t)*env(t,beat*.9));
+   [0,1].forEach(k=>add(at+k*beat/2,.3,t=>.09*sin(chord[(b*2+k)%3]*2,t)*Math.exp(-t*9)*Math.min(1,t/.005)));
+  }
+ });
+ const b=new DataView(new ArrayBuffer(44+n*2));
+ const str=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
+ str(0,'RIFF');b.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
+ b.setUint32(24,rate,true);b.setUint32(28,rate*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);str(36,'data');b.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*level))*32767,true);
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function startMusic(){
+ if(!cfg.music)return music.pause();
+ try{if(tuneLevel!==cfg.musicVol){if(tune)URL.revokeObjectURL(tune);tune=tuneWav(tuneLevel=cfg.musicVol);music.src=tune}
+ music.play().catch(()=>{})}catch(e){}
+}
+/* turn the music down while the coach talks (where the phone allows it) */
+const duck=on=>{music.volume=on?.3:1};
+voiceEl.addEventListener('play',()=>duck(true));
+['pause','ended'].forEach(ev=>voiceEl.addEventListener(ev,()=>duck(false)));
 
 /* ---------- session ---------- */
 const app=document.getElementById('app');
@@ -220,7 +264,7 @@ function start(day){
  persist();openPlayer([DAYS[day].name+'.',phase(history.length).tip]);
 }
 function openPlayer(intro){
- view='player';startMedia();wake();beep(660,.1);
+ view='player';startMedia();startMusic();wake();beep(660,.1);
  clearInterval(timer);timer=setInterval(tick,250);
  draw();if(intro){const e=ex(cur());say(...intro,L.first,e.name+'.',e.cue,L.ready)}else announce();
 }
@@ -277,7 +321,7 @@ function finish(){
  ses=null;save('session',null);clearInterval(timer);stopMedia();if(lock)lock.release().catch(()=>{});
  view='done';
  say(L.end);
- app.innerHTML=`<h1>Session complete</h1><div class="card"><div class="reps">${minutes} min</div><p>Session number ${history.length}.</p></div><button class="big" data-a="home">Done</button>`;
+ app.innerHTML=`<h1>Session complete</h1><div class="card"><div class="reps">${minutes} min</div><p>Day ${dayNo()} done. Session number ${history.length}.</p></div><button class="big" data-a="home">Done</button>`;
 }
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 
@@ -294,6 +338,7 @@ function draw(){
  <p class="dim">${e.cue}</p>
  <div class="row"><button data-a="back">Back</button><button data-a="repeat">Say again</button><button data-a="skip">Skip</button></div>
  <div class="row"><button data-a="swap"${X[s.id][2]?'':' disabled'}>Swap move</button><button data-a="home">Pause and exit</button><button data-a="end">Finish now</button></div>
+ <div class="row"><button data-a="music">Music ${cfg.music?'on':'off'} ♫</button></div>
  <p class="dim small">${nx?'Coming up: '+ex(nx).name:'Last one.'}</p>`;
 }
 
@@ -302,7 +347,7 @@ function home(){
  view='home';clearInterval(timer);stopMedia();hush();
  const saved=load('session',null),p=phase(history.length),nd=nextDay();
  const weekAgo=Date.now()-7*864e5,week=history.filter(h=>Date.parse(h.date)>weekAgo).length;
- app.innerHTML=`<h1>⛳ Fairway Fit</h1><p class="dim">${p.name} stage · ${week} of 3 sessions in the last 7 days · ${history.length} in total</p>
+ app.innerHTML=`<h1>⛳ Fairway Fit</h1><div class="card"><div class="reps">Day ${dayNo()}${dayDone()?' ✓':''}</div><p class="dim small">${dayDone()?'Done for today. Well played.':'Your next exercise day.'}</p></div><p class="dim">${p.name} stage · ${week} of 3 sessions in the last 7 days · ${history.length} in total</p>
  ${cfg.cleared?'':`<div class="card warn"><h3>Before your first session</h3><p class="small">If you have heart trouble, high blood pressure, diabetes, joint or back problems, or have not exercised for a long time, check with your GP first. Stop if you get chest pain, feel dizzy or faint, are unusually breathless, or feel a sharp pain. Ask gym staff to show you each machine once.</p><button data-a="clear">I understand</button></div>`}
  ${saved?`<button class="big" data-a="resume">Resume ${DAYS[saved.day].name.split(':')[0]}</button>`:''}
  <div class="card"><h3>Pick a session</h3>
@@ -327,7 +372,7 @@ function log(){
  app.innerHTML=`<h1>Progress</h1><div class="card"><h3>Body weight</h3>
  ${last?`<p><span class="reps">${last.kg} kg</span> <span class="dim">${(last.kg-first.kg>0?'+':'')+(last.kg-first.kg).toFixed(1)} kg since ${new Date(first.date).toLocaleDateString('en-GB')}</span></p>`:'<p class="dim">Weigh in once a week, same day, first thing in the morning.</p>'}
  ${chart}<label><input id="bw" type="number" inputmode="decimal" step="0.1" min="40" max="300" placeholder="kg"><button data-a="weigh">Save weigh-in</button></label></div>
- <div class="card"><h3>Sessions</h3>${history.length?'<ul>'+history.slice(-12).reverse().map(h=>`<li>${new Date(h.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${DAYS[h.day].name} · ${h.minutes} min</li>`).join('')+'</ul>':'<p class="dim">None yet.</p>'}</div>
+ <div class="card"><h3>Sessions</h3>${history.length?'<ul>'+history.slice(-12).reverse().map(h=>`<li>Day ${trained(history.slice(0,history.indexOf(h)+1)).size} · ${new Date(h.date).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · ${DAYS[h.day].name} · ${h.minutes} min</li>`).join('')+'</ul>':'<p class="dim">None yet.</p>'}</div>
  <button data-a="home">Back</button>`;
 }
 function settings(){
@@ -335,6 +380,8 @@ function settings(){
  app.innerHTML=`<h1>Sound</h1><div class="card">
  <label><input type="checkbox" data-c="voice"${cfg.voice?' checked':''}> Voice coach</label>
  ${Object.keys(clips).length?`<label><input type="checkbox" data-c="myVoice"${cfg.myVoice?' checked':''}> Coach in my own voice</label>`:''}
+ <label><input type="checkbox" data-c="music"${cfg.music?' checked':''}> Background music</label>
+ <label>Music volume <input type="range" data-c="musicVol" min="0.2" max="1" step="0.1" value="${cfg.musicVol}"></label>
  <label><input type="checkbox" data-c="beeps"${cfg.beeps?' checked':''}> Countdown beeps</label>
  <label><input type="checkbox" data-c="buttons"${cfg.buttons?' checked':''}> Headphone buttons control the app</label>
  <p class="dim small">Turn this off if you want to play your own music in another app.</p>
@@ -352,7 +399,7 @@ function help(){
  <li>Keep the screen unlocked with the app in front, or the voice may stop.</li>
  <li><b>Swap move</b> gives an easier option if a machine is busy or a move feels wrong.</li></ul></div>
  <div class="card"><h3>For losing weight</h3><ul>
- <li>Train 3 days a week, with a rest day between. Day D is an extra for your golf turn.</li>
+ <li>Train 3 days a week, with a rest day between. Workout D is an extra for your golf turn.</li>
  <li>Walk most days, building toward 7,000 or more steps.</li>
  <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
  <button data-a="home">Back</button>`;
@@ -361,6 +408,7 @@ app.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]');if(!b)return;
  const a=b.dataset.a;
  if(a==='main')return mainAction();
+ if(a==='music'){cfg.music=!cfg.music;save('cfg',cfg);startMusic();return draw()}
  if(a==='back')return back();
  if(a==='repeat')return repeat();
  if(a==='skip')return advance(false);
