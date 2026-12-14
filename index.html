@@ -35,11 +35,11 @@ ul{padding-left:20px;margin:6px 0}
 .pic{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#dfe8f0}
 .pic{width:100%;max-width:290px;margin:0 auto;aspect-ratio:498/562}
 .pic img{position:absolute;top:0;left:0;width:200.8%;max-width:none;height:100%}
-.pic img+img{left:-100.8%;animation:move 2s infinite ease-in-out}
+.pic img+img{left:-100.8%;animation:move 4s infinite ease-in-out}
 .pic span{position:absolute;bottom:6px;left:6px;background:var(--bg);color:var(--ink);font-size:11px;font-weight:700;border-radius:8px;padding:1px 8px}
-.pic span:first-of-type{animation:unmove 2s infinite ease-in-out}
+.pic span:first-of-type{animation:unmove 4s infinite ease-in-out}
 @keyframes unmove{0%,40%{opacity:1}50%,90%{opacity:0}100%{opacity:1}}
-.pic span+span{color:var(--acc);animation:move 2s infinite ease-in-out}
+.pic span+span{color:var(--acc);animation:move 4s infinite ease-in-out}
 @keyframes move{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
 </style>
 </head>
