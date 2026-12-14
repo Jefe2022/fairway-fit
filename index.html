@@ -32,6 +32,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .warn{border-color:var(--warn)}
 ul{padding-left:20px;margin:6px 0}
 .fig{display:block;width:100%;aspect-ratio:240/172.8;border:1px solid var(--line);border-radius:16px;background:radial-gradient(circle at 50% 35%,#2a4d39,#13271c);touch-action:pan-y;cursor:grab}
+.pic{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#dfe8f0}
+.pic img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.pic span{position:absolute;bottom:6px;left:6px;background:var(--bg);color:var(--ink);font-size:11px;font-weight:700;border-radius:8px;padding:1px 8px}
+.pic span:last-child{left:auto;right:6px;color:var(--acc)}
 </style>
 </head>
 <body>
@@ -57,7 +61,7 @@ swingw:['Club warm up swings','In golf posture, arms across chest, turn back and
 legpress:['Leg press','Feet shoulder width. Lower under control. Push through your whole foot and do not lock your knees.','Sit to stand from a bench','Sit back gently, then stand up. Hold a dumbbell at your chest if easy.'],
 rdl:['Dumbbell Romanian deadlift','Soft knees, push hips back, weights close to your legs. Back stays flat. Squeeze your bottom to stand.','Cable pull through','Face away from a low cable, push hips back, then squeeze to stand.'],
 bridge:['Glute bridge','On your back, knees bent. Lift hips, squeeze for two seconds, lower slowly.','Glute bridge, smaller range','Lift only as high as is comfortable.'],
-legcurl:['Seated leg curl','Curl smoothly, pause, and return slowly.','Standing band leg curl','Hold something steady and curl one leg at a time.'],
+legcurl:['Lying leg curl','Curl smoothly, pause, and return slowly.','Standing band leg curl','Hold something steady and curl one leg at a time.'],
 calf:['Standing calf raise','Up on your toes, pause, lower slowly. Hold on for balance.','Seated calf raise','Weights on your knees, lift your heels.'],
 pallof:['Pallof press, each side','Side on to the cable. Press hands straight out and do not let your body turn.','Band Pallof press','Same move with a resistance band.'],
 deadbug:['Dead bug','On your back. Lower opposite arm and leg slowly. Lower back stays against the floor.','Dead bug, legs only','Keep arms still and tap one heel at a time.'],
@@ -83,6 +87,12 @@ ham:['Hamstring stretch, each side','Heel on a low step, hinge forward with a fl
 fig4:['Figure four hip stretch, each side','Sit, ankle on opposite knee, lean forward gently. Change sides halfway.','Lying figure four','On your back, pull the knee toward you.'],
 thread:['Thread the needle, each side','On hands and knees, slide one arm under the other and rest. Change sides halfway.','Seated upper back rotation','Sit, arms crossed, turn and hold.'],
 doorway:['Chest and shoulder stretch','Forearm on a door frame or upright, turn gently away. Change sides halfway.','',''],
+rollreach:['Bent over roller rotation, each side','Feet wide, hinge forward with a flat back. Holding a foam roller, turn your chest and swing one end up to the ceiling. Follow it with your eyes.','Kneeling roller rotation','Half kneeling, tall body, turn the roller gently each way.'],
+rollturn:['Golf posture roller turn, each side','Set up in your golf posture holding a roller in both hands. Turn back and through, keeping your spine angle and head steady.','Seated roller turn','Sit tall on a bench and turn gently each way.'],
+bandturn:['Band low to high turn, each side','Stand on one end of a band. Pull it from outside your foot up across your body, turning your hips through like a swing.','Band turn at chest height','Anchor the band at chest height and turn with straight arms.'],
+windmill:['Bent over dumbbell rotation, each side','Feet wide, hinge forward. One light dumbbell reaches up to the ceiling while the other hand points to the floor. Turn from your upper back, slowly.','Bent over reach, no weight','Rest one hand on a bench and reach the other arm to the ceiling.'],
+squatturn:['Deep squat rotation, each side','Sink into a comfortable squat, one hand towards the floor, and reach the other arm to the ceiling.','Supported squat rotation','Sit on a low bench, elbow inside your knee, and reach up.'],
+lungeturn:['Lunge with rotation, each side','Step into a lunge. With arms straight out, turn your chest over your front leg, then come back.','Split stance rotation','Stay higher, hold a rail if needed, and turn only as far as is comfortable.'],
 breathe:['Slow breathing','In for four, out for six. Well done, let your heart rate settle.','','']
 };
 /* t = seconds (timed), s = sets (strength), r = reps, rest = seconds */
@@ -92,7 +102,8 @@ const COOL=[T('hipflex',80),T('ham',80),T('fig4',80),T('thread',80),T('doorway',
 const DAYS={
 A:{name:'Day A: Legs and core',golf:'A stable base and hip power',main:[S('legpress','12'),S('rdl','10'),S('bridge','15',60,false),S('legcurl','12',60),S('pallof','10 each side',45),S('deadbug','8 each side',45,false),S('calf','15',45)],cardio:'incline'},
 B:{name:'Day B: Upper body and turn',golf:'Posture, shoulders and rotation',main:[S('chest','12'),S('row','12'),S('pulldown','12'),S('facepull','15',60),S('shoulder','10'),S('chop','10 each side',60),S('curl','12',45),S('wrist','15',45)],cardio:'rower'},
-C:{name:'Day C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'}
+C:{name:'Day C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'},
+D:{name:'Day D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]}
 };
 const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Finish every set feeling you could do four more.'}
  :n<24?{name:'Build',sets:3,cardio:900,tip:'When all reps feel good, go up by the smallest weight step.'}
@@ -103,12 +114,21 @@ function build(day,quick){
  const push=(section,o)=>steps.push(Object.assign({section},o));
  (quick?[T('bike',240),...WARM.slice(2)]:WARM).forEach(e=>push('Warm up',{id:e.id,t:e.t}));
  (quick?d.main.slice(0,5):d.main).forEach(e=>{const sets=quick?2:p.sets;
-  for(let i=1;i<=sets;i++) push(day==='C'&&e.id==='toss'?'Power':'Strength',{id:e.id,r:e.r,w:e.w,set:i,sets,rest:e.rest})});
- push('Cardio',{id:d.cardio,t:quick?360:p.cardio});
+  for(let i=1;i<=sets;i++) push(d.section||(day==='C'&&e.id==='toss'?'Power':'Strength'),{id:e.id,r:e.r,w:e.w,set:i,sets,rest:e.rest})});
+ if(d.cardio)push('Cardio',{id:d.cardio,t:quick?360:p.cardio});
  COOL.forEach(e=>push('Stretch',{id:e.id,t:e.t}));
  return steps;
 }
-const nextDay=()=>{const l=history[history.length-1];return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+const nextDay=()=>{const l=history.filter(h=>h.day!=='D').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+
+/* one picture per move: start on the left, finish on the right */
+const PIC=(k,n)=>`<div class="pic"><img src="img/${k}.jpg" data-k="${k}" alt="How to do: ${n}" loading="lazy" onerror="this.parentNode.outerHTML=FIG(this.dataset.k,this.alt)"><span>START</span><span>FINISH</span></div>`;
+/* keep a copy of pictures and voice for when there is no signal */
+function keepOffline(){
+ if(typeof caches==='undefined'||!navigator.onLine)return;
+ const pics=Object.entries(X).flatMap(([id,e])=>e[2]?[id,id+'_alt']:[id]).map(k=>'img/'+k+'.jpg');
+ caches.open('ff-v5').then(async c=>{for(const u of pics)if(!await c.match(u))await c.add(u).catch(()=>{})}).catch(()=>{});
+}
 
 /* ---------- sound ---------- */
 let ac=null, silent=null, voices=[];
@@ -269,7 +289,7 @@ function draw(){
  else{mid=`<p><span class="reps">${s.r}</span> &nbsp;<span class="dim">set ${s.set} of ${s.sets}</span></p>${s.w?`<label>Weight (kg) <input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="${weights[e.key]??''}"></label>`:''}`;label='Done ✓'}
  const nx=ses.steps.slice(ses.i+1).find(n=>n.id!==s.id);
  app.innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div>
- <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2>${FIG(e.key,e.name)}${mid}
+ <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2>${PIC(e.key,e.name)}${mid}
  <button class="big" data-a="main">${label}</button>
  <p class="dim">${e.cue}</p>
  <div class="row"><button data-a="back">Back</button><button data-a="repeat">Say again</button><button data-a="skip">Skip</button></div>
@@ -293,7 +313,7 @@ function home(){
 }
 function moves(){
  view="moves";
- app.innerHTML=`<h1>Exercises</h1><button data-a="home">Back</button>`+Object.entries(X).map(([id,e])=>`<div class="card"><h3>${e[0]}</h3>${FIG(id,e[0])}<p class="dim small">${e[1]}</p>${e[2]?`<p class="small">Easier or swap: ${e[2]}</p>${FIG(id+"_alt",e[2])}`:""}</div>`).join("")+`<button data-a="home">Back</button>`;
+ app.innerHTML=`<h1>Exercises</h1><button data-a="home">Back</button>`+Object.entries(X).map(([id,e])=>`<div class="card"><h3>${e[0]}</h3>${PIC(id,e[0])}<p class="dim small">${e[1]}</p>${e[2]?`<p class="small">Easier or swap: ${e[2]}</p>${PIC(id+"_alt",e[2])}`:""}</div>`).join("")+`<button data-a="home">Back</button>`;
  scrollTo(0,0);
 }
 function log(){
@@ -332,7 +352,7 @@ function help(){
  <li>Keep the screen unlocked with the app in front, or the voice may stop.</li>
  <li><b>Swap move</b> gives an easier option if a machine is busy or a move feels wrong.</li></ul></div>
  <div class="card"><h3>For losing weight</h3><ul>
- <li>Train 3 days a week, with a rest day between.</li>
+ <li>Train 3 days a week, with a rest day between. Day D is an extra for your golf turn.</li>
  <li>Walk most days, building toward 7,000 or more steps.</li>
  <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
  <button data-a="home">Back</button>`;
@@ -370,7 +390,7 @@ app.addEventListener('change',ev=>{
  const c=t.dataset.c;if(!c)return;
  cfg[c]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;save('cfg',cfg);
 });
-home();loadClips();
+home();loadClips();keepOffline();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
