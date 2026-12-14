@@ -203,20 +203,28 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();ti
    Volume is built into the clip because iPhones ignore the volume control on audio. */
 const music=new Audio();music.loop=true;let tune=null,tuneLevel=null;
 function tuneWav(level){
- const rate=22050,beat=.6,n=Math.round(rate*beat*32),d=new Float32Array(n);
+ /* drum and bass: 172 beats a minute, broken beat, deep rolling bass */
+ const rate=22050,beat=60/172,bar=4*beat,n=Math.round(rate*bar*8),d=new Float32Array(n);
  const add=(at,len,fn)=>{const a=Math.round(at*rate);for(let i=0;i<len*rate;i++)d[(a+i)%n]+=fn(i/rate)};
- const sin=(f,t)=>Math.sin(2*Math.PI*f*t),env=(t,len)=>Math.min(1,t/.02,(len-t)/.08);
+ const sin=(f,t)=>Math.sin(2*Math.PI*f*t),env=(t,len)=>Math.min(1,t/.008,(len-t)/.03);
  let seed=1;const noise=()=>(seed=(seed*16807)%2147483647)/1073741824-1;
- [[110,220,261.6,329.6],[87.3,174.6,220,261.6],[130.8,261.6,329.6,392],[98,196,246.9,293.7]].forEach(([bass,...chord],bar)=>{
-  const t0=bar*8*beat;
-  chord.forEach(f=>add(t0,8*beat,t=>.07*sin(f,t)*Math.min(1,t/.4,(8*beat-t)/.4)));
-  for(let b=0;b<8;b++){const at=t0+b*beat;
-   add(at,.25,t=>.55*Math.sin(2*Math.PI*(50*t+4*(1-Math.exp(-t*25))))*Math.exp(-t*14));
-   add(at+beat/2,.05,t=>.08*noise()*Math.exp(-t*80));
-   add(at,beat*.9,t=>.22*sin(bass,t)*env(t,beat*.9));
-   [0,1].forEach(k=>add(at+k*beat/2,.3,t=>.09*sin(chord[(b*2+k)%3]*2,t)*Math.exp(-t*9)*Math.min(1,t/.005)));
-  }
- });
+ const kick=at=>add(at,.22,t=>.8*Math.sin(2*Math.PI*(52*t+5*(1-Math.exp(-t*30))))*Math.exp(-t*13));
+ const snare=(at,v)=>{let last=0;add(at,.2,t=>{const x=noise(),hiss=x-last*.6;last=x;return v*(.3*hiss*Math.exp(-t*22)+.45*sin(190,t)*Math.exp(-t*30))})};
+ const hat=(at,v)=>{let last=0;add(at,.05,t=>{const x=noise(),y=x-last;last=x;return v*y*Math.exp(-t*90)})};
+ const roots=[55,55,43.65,49];
+ for(let m=0;m<8;m++){
+  const t0=m*bar,s=beat/4,f=roots[m>>1];
+  [0,10].forEach(k=>kick(t0+k*s));if(m%2)kick(t0+11*s);
+  [4,12].forEach(k=>snare(t0+k*s,1));
+  (m%2?[7,9,15]:[7,9]).forEach(k=>snare(t0+k*s,.25));
+  for(let k=0;k<16;k++)hat(t0+k*s,k%2?.05:(k%4===2?.13:.08));
+  /* bass: two detuned notes that growl against each other, ducked out of the kick's way */
+  [[0,3,1],[3,3,1],[6,4,1.5],[10,6,1]].forEach(([k,len,mult])=>{const L=len*s,q=f*mult;
+   add(t0+k*s,L,t=>{const growl=Math.tanh(2.5*(sin(q,t)+.7*sin(q*2.01,t)+.35*sin(q*3.98,t)));
+    return (.3*sin(q,t)+.17*growl)*env(t,L)*(k===0||k===10?Math.min(1,.25+t*8):1)})});
+  [220,261.6,329.6].forEach(c=>add(t0,bar,t=>.022*sin(c*f/55,t)*Math.min(1,t/.2,(bar-t)/.2)));
+ }
+ for(let i=0;i<n;i++)d[i]=Math.tanh(d[i]*1.1)*.9;
  const b=new DataView(new ArrayBuffer(44+n*2));
  const str=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
  str(0,'RIFF');b.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);
