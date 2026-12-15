@@ -137,7 +137,8 @@ const PIC=(k,n)=>`<div class="pic"><img src="img/${k}.jpg" data-k="${k}" alt="Ho
 function keepOffline(){
  if(typeof caches==='undefined'||!navigator.onLine)return;
  const pics=Object.entries(X).flatMap(([id,e])=>e[2]?[id,id+'_alt']:[id]).map(k=>'img/'+k+'.jpg');
- caches.open('ff-v5').then(async c=>{for(const u of pics)if(!await c.match(u))await c.add(u).catch(()=>{})}).catch(()=>{});
+ const songs=tracks.length?['music/index.json',...tracks.map(t=>'music/'+encodeURIComponent(t))]:[];
+ caches.open('ff-v5').then(async c=>{for(const u of [...pics,...songs])if(!await c.match(u))await c.add(u).catch(()=>{})}).catch(()=>{});
 }
 
 /* ---------- sound ---------- */
@@ -195,7 +196,7 @@ function startMedia(){
 }
 let lastPress=0;
 function press(fn){const n=Date.now();if(n-lastPress<700)return;lastPress=n;fn()}
-function stopMedia(){if(silent)silent.pause();music.pause()}
+function stopMedia(){playing=false;if(silent)silent.pause();music.pause()}
 let lock=null;
 async function wake(){try{if(navigator.wakeLock&&view==='player')lock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();tick()}});
@@ -233,13 +234,38 @@ function tuneWav(level){
  for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*level))*32767,true);
  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 }
+/* Your own tracks (music/index.json lists them) play shuffled; the built-in beat is the backup. */
+let tracks=[],order=[],pos=0,trackUrl=null,ducked=false,playing=false;
+const setVol=()=>{music.volume=(tracks.length?cfg.musicVol:1)*(ducked?.3:1)};
+async function loadMusic(){
+ try{const r=await fetch('music/index.json');if(r.ok){tracks=(await r.json()).filter(Boolean)}}catch(e){}
+ return tracks;
+}
+function shuffle(){order=tracks.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[order[i],order[k]]=[order[k],order[i]]}pos=0}
+async function playTrack(){
+ if(!cfg.music||!playing)return;
+ if(pos>=order.length)shuffle();
+ const name=tracks[order[pos++]];
+ try{
+  const r=await fetch('music/'+encodeURIComponent(name));if(!r.ok)throw 0;
+  const url=URL.createObjectURL(await r.blob());
+  if(trackUrl)URL.revokeObjectURL(trackUrl);trackUrl=url;
+  music.loop=false;music.onended=playTrack;music.onerror=null;music.src=url;setVol();await music.play();
+ }catch(e){useBeat()}
+}
+function useBeat(){
+ tracks=[];music.onended=null;music.loop=true;
+ if(tuneLevel!==cfg.musicVol){if(tune)URL.revokeObjectURL(tune);tune=tuneWav(tuneLevel=cfg.musicVol)}
+ music.src=tune;setVol();music.play().catch(()=>{});
+}
 function startMusic(){
+ playing=cfg.music;
  if(!cfg.music)return music.pause();
- try{if(tuneLevel!==cfg.musicVol){if(tune)URL.revokeObjectURL(tune);tune=tuneWav(tuneLevel=cfg.musicVol);music.src=tune}
- music.play().catch(()=>{})}catch(e){}
+ if(tracks.length){if(!music.src||music.loop)playTrack();else{setVol();music.play().catch(()=>{})}}
+ else try{useBeat()}catch(e){}
 }
 /* turn the music down while the coach talks (where the phone allows it) */
-const duck=on=>{music.volume=on?.3:1};
+const duck=on=>{ducked=on;setVol()};
 voiceEl.addEventListener('play',()=>duck(true));
 ['pause','ended'].forEach(ev=>voiceEl.addEventListener(ev,()=>duck(false)));
 
@@ -478,7 +504,7 @@ app.addEventListener('change',ev=>{
  const c=t.dataset.c;if(!c)return;
  cfg[c]=t.type==='checkbox'?t.checked:t.type==='range'?+t.value:t.value;save('cfg',cfg);
 });
-home();loadClips();keepOffline();
+home();loadClips();loadMusic().then(keepOffline);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
