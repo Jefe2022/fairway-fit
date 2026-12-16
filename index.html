@@ -99,6 +99,19 @@ bandturn:['Band low to high turn, each side','Stand on one end of a band. Pull i
 windmill:['Bent over dumbbell rotation, each side','Feet wide, hinge forward. One light dumbbell reaches up to the ceiling while the other hand points to the floor. Turn from your upper back, slowly.','Bent over reach, no weight','Rest one hand on a bench and reach the other arm to the ceiling.'],
 squatturn:['Deep squat rotation, each side','Sink into a comfortable squat, one hand towards the floor, and reach the other arm to the ceiling.','Supported squat rotation','Sit on a low bench, elbow inside your knee, and reach up.'],
 lungeturn:['Lunge with rotation, each side','Step into a lunge. With arms straight out, turn your chest over your front leg, then come back.','Split stance rotation','Stay higher, hold a rail if needed, and turn only as far as is comfortable.'],
+stepjack:['Step jacks','Step one foot out to the side as your arms sweep overhead, then switch. No jumping.','March and reach','March on the spot and reach your arms up.'],
+squat:['Bodyweight squat','Feet shoulder width. Sit your hips back, chest up, then stand tall.','Half squat','Sit back only part way, then stand tall.'],
+incpush:['Knee press ups','On your knees, hands under your shoulders. Lower your chest, then push away.','Wall press up','Hands on a wall, step back, bend your elbows and push.'],
+revlunge:['Reverse lunges','Step back, sink gently, drive up through your front foot. Swap legs each time.','Short step back lunge','Take a small step back and only dip a little.'],
+highknee:['High knee march','Drive your knees up and pump your arms. Quick but controlled.','Easy march','March on the spot at a comfortable pace.'],
+climber:['Slow mountain climbers','Hands on the floor, body straight. Bring one knee in, then the other.','Standing knee drives','Arms up, pull them down as one knee comes up. Swap sides.'],
+skater:['Skater steps','Step wide to the side and sweep the other foot behind. Stay low and light.','Side steps','Step side to side and tap your feet together.'],
+plank:['Plank','On your forearms, body in one straight line. Breathe steadily.','Knee plank','Same position, resting on your knees.'],
+march:['March on the spot','Easy pace to warm up. Swing your arms and breathe.','',''],
+twist:['Standing torso twists','Feet wide, arms loose. Turn gently from side to side.','',''],
+hamfloor:['Standing hamstring reach, each side','One heel forward on the floor, toes up, hinge forward with a flat back. Change sides halfway.','',''],
+fig4floor:['Lying figure four, each side','On your back, ankle on the other knee, pull the leg toward you. Change sides halfway.','',''],
+chestopen:['Standing chest opener','Clasp your hands behind your back, lift your chest and breathe.','',''],
 breathe:['Slow breathing','In for four, out for six. Well done, let your heart rate settle.','','']
 };
 /* t = seconds (timed), s = sets (strength), r = reps, rest = seconds */
@@ -109,7 +122,9 @@ const DAYS={
 A:{name:'Workout A: Legs and core',golf:'A stable base and hip power',main:[S('legpress','12'),S('rdl','10'),S('bridge','15',60,false),S('legcurl','12',60),S('pallof','10 each side',45),S('deadbug','8 each side',45,false),S('calf','15',45)],cardio:'incline'},
 B:{name:'Workout B: Upper body and turn',golf:'Posture, shoulders and rotation',main:[S('chest','12'),S('row','12'),S('pulldown','12'),S('facepull','15',60),S('shoulder','10'),S('chop','10 each side',60),S('curl','12',45),S('wrist','15',45)],cardio:'rower'},
 C:{name:'Workout C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'},
-D:{name:'Workout D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]}
+D:{name:'Workout D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]},
+ E:{name:'Workout E: Calisthenics',golf:'At home, no equipment. Burns calories and builds stamina',section:'Calisthenics',circuit:true,main:['stepjack','squat','incpush','revlunge','highknee','climber','skater','plank'].map(id=>T(id,40)),
+  warm:[T('march',180),T('circles',45),T('hinge',45),T('twist',45)],cool:[T('hipflex',80),T('hamfloor',80),T('fig4floor',80),T('chestopen',60),T('breathe',60)]}
 };
 const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Finish every set feeling you could do four more.'}
  :n<24?{name:'Build',sets:3,cardio:900,tip:'When all reps feel good, go up by the smallest weight step.'}
@@ -118,14 +133,16 @@ const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Fini
 function build(day,quick){
  const p=phase(history.length), d=DAYS[day], steps=[];
  const push=(section,o)=>steps.push(Object.assign({section},o));
- (quick?[T('bike',240),...WARM.slice(2)]:WARM).forEach(e=>push('Warm up',{id:e.id,t:e.t}));
- (quick?d.main.slice(0,5):d.main).forEach(e=>{const sets=quick?2:p.sets;
+ (d.warm||(quick?[T('bike',240),...WARM.slice(2)]:WARM)).forEach(e=>push('Warm up',{id:e.id,t:e.t}));
+ if(d.circuit){const rounds=quick?2:p.sets;
+  for(let i=1;i<=rounds;i++) d.main.forEach((e,n)=>push(d.section,{id:e.id,t:e.t,set:i,sets:rounds,first:!n}));
+ }else (quick?d.main.slice(0,5):d.main).forEach(e=>{const sets=quick?2:p.sets;
   for(let i=1;i<=sets;i++) push(d.section||(day==='C'&&e.id==='toss'?'Power':'Strength'),{id:e.id,r:e.r,w:e.w,set:i,sets,rest:e.rest})});
  if(d.cardio)push('Cardio',{id:d.cardio,t:quick?360:p.cardio});
- COOL.forEach(e=>push('Stretch',{id:e.id,t:e.t}));
+ (d.cool||COOL).forEach(e=>push('Stretch',{id:e.id,t:e.t}));
  return steps;
 }
-const nextDay=()=>{const l=history.filter(h=>h.day!=='D'&&h.day!=='own').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+const nextDay=()=>{const l=history.filter(h=>h.day!=='D'&&h.day!=='E'&&h.day!=='own').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
 
 /* exercise days: every date with a finished session counts once. Rest days do not count. */
 const trained=list=>new Set(list.map(h=>new Date(h.date).toDateString()));
@@ -282,16 +299,17 @@ const L={ready:'Press start when ready.',done:'Tap done when finished.',first:'F
 function allLines(){
  const out=[...Object.values(L)];
  Object.values(X).forEach(e=>out.push(e[0]+'.',e[1],e[2]&&e[2]+'.',e[3]));
- Object.values(DAYS).forEach(d=>{out.push(d.name+'.');d.main.forEach(e=>out.push(repText(e.r),mins(e.rest)))});
+ Object.values(DAYS).forEach(d=>{out.push(d.name+'.');d.main.forEach(e=>e.r?out.push(repText(e.r),mins(e.rest)):out.push(mins(e.t)))});
+ [1,2,3].forEach(i=>[2,3].forEach(n=>i<=n&&out.push(`Round ${i} of ${n}.`)));
  [0,9,24].forEach(n=>{const p=phase(n);out.push(p.tip,mins(p.cardio));for(let i=1;i<=p.sets;i++)out.push(`Set ${i} of ${p.sets}.`)});
- [...WARM,...COOL,T('bike',240),T('cardio',360)].forEach(e=>out.push(mins(e.t)));
+ [...WARM,...COOL,...DAYS.E.warm,...DAYS.E.cool,T('bike',240),T('cardio',360)].forEach(e=>out.push(mins(e.t)));
  return [...new Set(out.filter(Boolean))];
 }
 
 function announce(){
  const s=cur(),e=ex(s),name=e.name+'.';
  if(ses.rest)return say(L.rest,mins(s.rest),L.next,name,`Set ${s.set} of ${s.sets}.`);
- if(s.t)return say(name,mins(s.t),e.cue,ses.running?'':L.ready);
+ if(s.t)return say(s.first?`Round ${s.set} of ${s.sets}.`:'',name,mins(s.t),e.cue,ses.running?'':L.ready);
  say(name,`Set ${s.set} of ${s.sets}.`,repText(s.r),s.set===1?e.cue:'',L.done);
 }
 function start(day){
@@ -368,7 +386,7 @@ function draw(){
  else{mid=`<p><span class="reps">${s.r}</span> &nbsp;<span class="dim">set ${s.set} of ${s.sets}</span></p>${s.w?`<label>Weight (kg) <input id="kg" type="number" inputmode="decimal" min="0" step="0.5" value="${weights[e.key]??''}"></label>`:''}`;label='Done ✓'}
  const nx=ses.steps.slice(ses.i+1).find(n=>n.id!==s.id);
  app.innerHTML=`<div class="bar"><i style="width:${pct}%"></i></div>
- <p><span class="tag">${s.section}</span></p><h2>${e.name}</h2>${PIC(e.key,e.name)}${mid}
+ <p><span class="tag">${s.section}${s.t&&s.sets?` · round ${s.set} of ${s.sets}`:''}</span></p><h2>${e.name}</h2>${PIC(e.key,e.name)}${mid}
  <button class="big" data-a="main">${label}</button>
  <p class="dim">${e.cue}</p>
  <div class="row"><button data-a="back">Back</button><button data-a="repeat">Say again</button><button data-a="skip">Skip</button></div>
@@ -462,7 +480,7 @@ function help(){
  <li>Keep the screen unlocked with the app in front, or the voice may stop.</li>
  <li><b>Swap move</b> gives an easier option if a machine is busy or a move feels wrong.</li></ul></div>
  <div class="card"><h3>For losing weight</h3><ul>
- <li>Train 3 days a week, with a rest day between. Workout D is an extra for your golf turn.</li>
+ <li>Train 3 days a week, with a rest day between. Workouts D (golf turn) and E (calisthenics) are extras.</li>
  <li>Walk most days, building toward 7,000 or more steps.</li>
  <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
  <button data-a="home">Back</button>`;
