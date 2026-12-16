@@ -46,6 +46,7 @@ textarea,input[type=date]{display:block;width:100%;box-sizing:border-box;font:in
 </head>
 <body>
 <main id="app"></main>
+<script data-goatcounter="https://fairwayfit.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script src="figures.js"></script>
 <script>
 "use strict";
@@ -314,7 +315,7 @@ function announce(){
 }
 function start(day){
  ses={day,quick:quickMode,steps:build(day,quickMode),i:0,swaps:{},began:Date.now(),running:false,end:0,left:0,rest:0};
- persist();openPlayer([DAYS[day].name+'.',phase(history.length).tip]);
+ persist();if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path:'start-workout-'+day,title:DAYS[day].name,event:true});openPlayer([DAYS[day].name+'.',phase(history.length).tip]);
 }
 function openPlayer(intro){
  view='player';startMedia();startMusic();wake();beep(660,.1);
@@ -483,6 +484,7 @@ function help(){
  <li>Train 3 days a week, with a rest day between. Workouts D (golf turn) and E (calisthenics) are extras.</li>
  <li>Walk most days, building toward 7,000 or more steps.</li>
  <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
+ <p class="dim small">Visits and workout starts are counted anonymously with GoatCounter, without cookies. Your weights, weigh-ins and notes stay on your phone.</p>
  <button data-a="home">Back</button>`;
 }
 app.addEventListener('click',ev=>{
