@@ -295,7 +295,9 @@ const cur=()=>ses.steps[ses.i];
 const ex=s=>{const e=X[s.id],swap=ses.swaps[s.id]&&e[2];return swap?{name:e[2],cue:e[3],key:s.id+'_alt'}:{name:e[0],cue:e[1],key:s.id,alt:e[2]}};
 const mins=s=>(s>=120&&s%30===0?s/60+' minutes':s+' seconds')+'.';
 const repText=r=>(/step/.test(r)?r:r.replace(/^(\d+)/,'$1 reps'))+'.';
-const L={ready:'Press start when ready.',done:'Tap done when finished.',first:'First up.',rest:'Rest.',next:'Next.',paused:'Paused.',go:'Go.',on:'Carry on.',half:'Halfway.',sides:'Change sides.',ten:'Ten seconds.',end:'Session complete. Great work.',test:'Great. You are all set. Let us go and train.'};
+const L={ready:'Press start when ready.',done:'Tap done when finished.',first:'First up.',rest:'Rest.',next:'Next.',paused:'Paused.',go:'Go.',on:'Carry on.',half:'Halfway.',sides:'Change sides.',turn:'Change rotation.',ten:'Ten seconds.',end:'Session complete. Great work.',test:'Great. You are all set. Let us go and train.'};
+/* timed moves where you switch over at halfway */
+const CHANGE={circles:'turn',openbook:'sides',hipflex:'sides',ham:'sides',fig4:'sides',thread:'sides',doorway:'sides',hamfloor:'sides',fig4floor:'sides'};
 /* Every sentence the coach can say, so each one can be recorded. */
 function allLines(){
  const out=[...Object.values(L)];
@@ -357,7 +359,8 @@ function tick(){
  const once=(k,f)=>{if(!ses.said[k]){ses.said[k]=1;f()}};
  const total=ses.rest?s.rest:s.t;
  if(total>=120&&sec===Math.round(total/2))once('half',()=>say(L.half));
- if(!ses.rest&&total>=60&&total<120&&/each side|halfway/i.test(X[s.id][0]+X[s.id][1])&&sec===Math.round(total/2))once('sw',()=>say(L.sides));
+ const change=!ses.rest&&!(s.id==='openbook'&&ses.swaps[s.id])&&CHANGE[s.id];
+ if(change&&sec<=Math.round(total/2)&&sec>10)once('sw',()=>{beep(990,.25);say(L[change])});
  if(sec===10&&total>20)once('ten',()=>say(L.ten));
  if(sec<=3&&sec>0)once('b'+sec,()=>beep(660,.1));
  if(left<=0){
