@@ -113,6 +113,28 @@ twist:['Standing torso twists','Feet wide, arms loose. Turn gently from side to 
 hamfloor:['Standing hamstring reach, each side','One heel forward on the floor, toes up, hinge forward with a flat back. Change sides halfway.','',''],
 fig4floor:['Lying figure four, each side','On your back, ankle on the other knee, pull the leg toward you. Change sides halfway.','',''],
 chestopen:['Standing chest opener','Clasp your hands behind your back, lift your chest and breathe.','',''],
+catflow:['Cat cow flow','On hands and knees. Breathe out and round your back, breathe in and let it dip. Nice and slow.','',''],
+rolldown:['Standing roll down','Chin to chest, roll down one bone at a time with soft knees, then roll back up.','',''],
+lowlunge:['Low lunge, each side','Back knee on the floor, ease your hips forward and lift your chest. Change sides halfway.','Gentle low lunge','Keep your hands on your front thigh and only sink a little.'],
+warrior:['Warrior two, each side','Wide stance, bend your front knee, arms long, look over your front hand. Change sides halfway.','',''],
+triangle:['Triangle pose, each side','Straight legs, reach down your front leg and lift the other arm to the ceiling. Change sides halfway.','',''],
+downdog:['Downward dog','Hands and feet on the floor, lift your hips high. Bend your knees if your legs feel tight.','Wall dog','Hands on a wall, walk back and let your chest sink.'],
+cobra:['Cobra stretch','Lie on your front, press up gently and open your chest. Keep your shoulders down.','Sphinx stretch','Rest on your forearms and lift your chest.'],
+childs:['Child pose','Sit back towards your heels, arms stretched forward, and breathe.','',''],
+pelvictilt:['Pelvic tilts','On your back, knees bent. Gently press your lower back into the floor, then release.','',''],
+hundred:['Pilates hundred','Head and shoulders up, arms pumping by your sides. Breathe steadily.','Hundred with feet down','Keep your feet on the floor and your head resting if you need to.'],
+sideleg:['Side lying leg lifts, each side','Lie on your side, lift your top leg slowly and lower with control. Change sides halfway.','Bent knee side lifts','Bend both knees and open the top knee like a shell.'],
+swim:['Pilates swimming','Lie on your front. Lift opposite arm and leg, then swap, slow and smooth.','Arm only swimming','Keep your legs down and lift one arm at a time.'],
+spinetwist:['Lying spinal twist, each side','On your back, let your knees fall to one side and look the other way. Change sides halfway.','',''],
+kneeschest:['Knees to chest','Hug your knees in and rock gently from side to side.','',''],
+crunch:['Crunches','On your back, knees bent. Lift your shoulders a little, breathe out, lower slowly. Do not pull your neck.','Hands to knees crunch','Slide your hands up your thighs and lift only your head and shoulders.'],
+heeltap:['Heel taps','On your back, knees bent above your hips. Tap one heel down, then the other.','Bent knee marches','Feet on the floor, lift one knee at a time.'],
+russian:['Seated twists','Sit tall, lean back a little and turn your shoulders side to side.','Feet down twists','Heels on the floor, stay more upright and turn gently.'],
+legraise:['Lying leg raises','On your back, hands under your bottom. Lift your legs, lower slowly, keep your back down.','Bent knee raises','Keep your knees bent and lower your feet to tap the floor.'],
+corebridge:['Floor glute bridge','On your back, knees bent. Lift your hips, squeeze, lower slowly.','',''],
+corebirddog:['Floor bird dog','On hands and knees. Reach opposite arm and leg long, then swap. Keep your hips level.','',''],
+coredeadbug:['Floor dead bug','On your back. Lower opposite arm and leg slowly. Lower back stays on the floor.','Heels only dead bug','Keep your arms still and tap one heel at a time.'],
+sideplank:['Side plank, each side','On your forearm, lift your hips into a straight line. Change sides halfway.','Knee side plank','Same position with your knees bent on the floor.'],
 breathe:['Slow breathing','In for four, out for six. Well done, let your heart rate settle.','','']
 };
 /* t = seconds (timed), s = sets (strength), r = reps, rest = seconds */
@@ -125,7 +147,13 @@ B:{name:'Workout B: Upper body and turn',golf:'Posture, shoulders and rotation',
 C:{name:'Workout C: Golf power',golf:'Clubhead speed and balance',main:[S('toss','8 each side',60,false),S('goblet','10'),S('step','8 each leg',60),S('row','12'),S('lift','10 each side',60),S('birddog','8 each side',45,false),S('carry','40 steps',60)],cardio:'intervals'},
 D:{name:'Workout D: Golf turn',golf:'Rotate like a pro. Extra session or before a round',section:'Golf turn',main:[S('rollreach','8 each side',45,false),S('rollturn','10 each side',45,false),S('bandturn','10 each side',45,false),S('windmill','6 each side',60),S('squatturn','6 each side',45,false),S('lungeturn','6 each side',60,false)]},
  E:{name:'Workout E: Calisthenics',golf:'At home, no equipment. Burns calories and builds stamina',section:'Calisthenics',circuit:true,main:['stepjack','squat','incpush','revlunge','highknee','climber','skater','plank'].map(id=>T(id,40)),
-  warm:[T('march',180),T('circles',45),T('hinge',45),T('twist',45)],cool:[T('hipflex',80),T('hamfloor',80),T('fig4floor',80),T('chestopen',60),T('breathe',60)]}
+  warm:[T('march',180),T('circles',45),T('hinge',45),T('twist',45)],cool:[T('hipflex',80),T('hamfloor',80),T('fig4floor',80),T('chestopen',60),T('breathe',60)]},
+ F:{name:'Workout F: Flexibility',golf:'At home yoga and Pilates. Looser hips and back, stronger middle',section:'Yoga and Pilates',circuit:true,rounds:2,
+  main:[T('lowlunge',60),T('warrior',60),T('triangle',60),T('downdog',45),T('cobra',45),T('childs',45),T('pelvictilt',45),T('hundred',45),T('sideleg',60),T('swim',45),T('spinetwist',60),T('kneeschest',45)],
+  warm:[T('march',120),T('circles',45),T('catflow',60),T('rolldown',45)],cool:[T('breathe',60)]},
+ G:{name:'Workout G: Core',golf:'At home, no equipment. A stronger middle for your back and your swing',section:'Core',circuit:true,
+  main:[T('crunch',40),T('heeltap',40),T('coredeadbug',40),T('corebirddog',40),T('corebridge',40),T('russian',40),T('legraise',40),T('sideplank',60),T('climber',40),T('plank',40)],
+  warm:[T('march',120),T('catflow',60),T('pelvictilt',45)],cool:[T('cobra',45),T('childs',45),T('breathe',60)]}
 };
 const phase=n=>n<9?{name:'Foundation',sets:2,cardio:600,tip:'Light weights. Finish every set feeling you could do four more.'}
  :n<24?{name:'Build',sets:3,cardio:900,tip:'When all reps feel good, go up by the smallest weight step.'}
@@ -135,15 +163,15 @@ function build(day,quick){
  const p=phase(history.length), d=DAYS[day], steps=[];
  const push=(section,o)=>steps.push(Object.assign({section},o));
  (d.warm||(quick?[T('bike',240),...WARM.slice(2)]:WARM)).forEach(e=>push('Warm up',{id:e.id,t:e.t}));
- if(d.circuit){const rounds=quick?2:p.sets;
-  for(let i=1;i<=rounds;i++) d.main.forEach((e,n)=>push(d.section,{id:e.id,t:e.t,set:i,sets:rounds,first:!n}));
+ if(d.circuit){const rounds=d.rounds?(quick?1:d.rounds):(quick?p.sets-1:p.sets);
+  for(let i=1;i<=rounds;i++) d.main.forEach((e,n)=>push(d.section,{id:e.id,t:e.t,set:i,sets:rounds>1?rounds:0,first:rounds>1&&!n}));
  }else (quick?d.main.slice(0,5):d.main).forEach(e=>{const sets=quick?2:p.sets;
   for(let i=1;i<=sets;i++) push(d.section||(day==='C'&&e.id==='toss'?'Power':'Strength'),{id:e.id,r:e.r,w:e.w,set:i,sets,rest:e.rest})});
  if(d.cardio)push('Cardio',{id:d.cardio,t:quick?360:p.cardio});
  (d.cool||COOL).forEach(e=>push('Stretch',{id:e.id,t:e.t}));
  return steps;
 }
-const nextDay=()=>{const l=history.filter(h=>h.day!=='D'&&h.day!=='E'&&h.day!=='own').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
+const nextDay=()=>{const l=history.filter(h=>h.day!=='D'&&h.day!=='E'&&h.day!=='F'&&h.day!=='G'&&h.day!=='own').pop();return !l?'A':l.day==='A'?'B':l.day==='B'?'C':'A'};
 
 /* exercise days: every date with a finished session counts once. Rest days do not count. */
 const trained=list=>new Set(list.map(h=>new Date(h.date).toDateString()));
@@ -297,7 +325,7 @@ const mins=s=>(s>=120&&s%30===0?s/60+' minutes':s+' seconds')+'.';
 const repText=r=>(/step/.test(r)?r:r.replace(/^(\d+)/,'$1 reps'))+'.';
 const L={ready:'Press start when ready.',done:'Tap done when finished.',first:'First up.',rest:'Rest.',next:'Next.',paused:'Paused.',go:'Go.',on:'Carry on.',half:'Halfway.',sides:'Change sides.',turn:'Change rotation.',ten:'Ten seconds.',end:'Session complete. Great work.',test:'Great. You are all set. Let us go and train.'};
 /* timed moves where you switch over at halfway */
-const CHANGE={circles:'turn',openbook:'sides',hipflex:'sides',ham:'sides',fig4:'sides',thread:'sides',doorway:'sides',hamfloor:'sides',fig4floor:'sides'};
+const CHANGE={circles:'turn',openbook:'sides',hipflex:'sides',ham:'sides',fig4:'sides',thread:'sides',doorway:'sides',hamfloor:'sides',fig4floor:'sides',lowlunge:'sides',warrior:'sides',triangle:'sides',sideleg:'sides',spinetwist:'sides',sideplank:'sides'};
 /* Every sentence the coach can say, so each one can be recorded. */
 function allLines(){
  const out=[...Object.values(L)];
@@ -305,7 +333,7 @@ function allLines(){
  Object.values(DAYS).forEach(d=>{out.push(d.name+'.');d.main.forEach(e=>e.r?out.push(repText(e.r),mins(e.rest)):out.push(mins(e.t)))});
  [1,2,3].forEach(i=>[2,3].forEach(n=>i<=n&&out.push(`Round ${i} of ${n}.`)));
  [0,9,24].forEach(n=>{const p=phase(n);out.push(p.tip,mins(p.cardio));for(let i=1;i<=p.sets;i++)out.push(`Set ${i} of ${p.sets}.`)});
- [...WARM,...COOL,...DAYS.E.warm,...DAYS.E.cool,T('bike',240),T('cardio',360)].forEach(e=>out.push(mins(e.t)));
+ [...WARM,...COOL,...DAYS.E.warm,...DAYS.E.cool,...DAYS.F.warm,...DAYS.F.cool,...DAYS.G.warm,...DAYS.G.cool,T('bike',240),T('cardio',360)].forEach(e=>out.push(mins(e.t)));
  return [...new Set(out.filter(Boolean))];
 }
 
@@ -484,7 +512,7 @@ function help(){
  <li>Keep the screen unlocked with the app in front, or the voice may stop.</li>
  <li><b>Swap move</b> gives an easier option if a machine is busy or a move feels wrong.</li></ul></div>
  <div class="card"><h3>For losing weight</h3><ul>
- <li>Train 3 days a week, with a rest day between. Workouts D (golf turn) and E (calisthenics) are extras.</li>
+ <li>Train 3 days a week, with a rest day between. Workouts D (golf turn), E (calisthenics), F (flexibility) and G (core) are extras.</li>
  <li>Walk most days, building toward 7,000 or more steps.</li>
  <li>Food does most of the work. Aim for about 0.5 to 1 kg a week: protein at each meal, plenty of vegetables, fewer sugary drinks and less alcohol.</li></ul></div>
  <p class="dim small">Visits and workout starts are counted anonymously with GoatCounter, without cookies. Your weights, weigh-ins and notes stay on your phone.</p>
